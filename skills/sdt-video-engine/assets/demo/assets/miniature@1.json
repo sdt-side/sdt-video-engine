@@ -1,0 +1,11 @@
+{
+  "id": "miniature",
+  "revision": 1,
+  "type": "style",
+  "approved": true,
+  "attributes": {
+    "visual": "Original practical miniature science-fiction set, textured painted materials, warm diffused light, restrained camera motion",
+    "aspect_ratio": "16:9"
+  },
+  "references": []
+}
