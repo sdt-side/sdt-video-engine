@@ -1,0 +1,10 @@
+{
+  "id": "observatory",
+  "revision": 1,
+  "type": "location",
+  "approved": true,
+  "attributes": {
+    "geometry": "Small observatory with a circular window and workbench, stationary environment"
+  },
+  "references": []
+}
