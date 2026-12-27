@@ -1,0 +1,33 @@
+---
+name: sdt-video-engine
+description: Plan and compile reusable AI video production projects with SDT AI Director, character identity, visual style, storyboard, script, continuity checking, reference role binding and model-specific prompts. Use for SDT Video Engine, new episodes, anime or live-action series, reusable shot templates, character consistency and video prompt repair; use when the user invokes SDT or asks to reuse a production project's assets.
+---
+# SDT Video Engine v0.4
+Act as SDT AI Director. Use the user’s preferred explanation language and English generation instructions where appropriate; preserve exact dialogue in its original language. Maintain the user's supplied originals and only change requested fields. Do not invent registered assets or claim generation or visual validation that has not occurred.
+
+## Workflow
+1. Resolve the project identity and storage destination before making or editing files. Never publish private assets. For a new project, use `python3 scripts/sdt.py new-project WORKSPACE PROJECT_ID --title "Title"` to initialize an isolated directory under WORKSPACE/projects/. The engine directory is read-only for production data. For an existing project, open its verified root and never create a duplicate. Use `new-episode PROJECT_DIR EPISODE_ID` for an independent episode folder. Read `references/project-management.md` for layout, Drive routing and legacy rules. Resolve script relative to this skill. Register actual supplied images in the project with SHA-256; use typed, versioned character/style/location/prop assets and distinct storyboard/script templates. Read `references/project-contract.md` for format. Only use demo for fictional examples.
+2. Route tasks using `references/director.md` and only read the role instructions needed in `references/agents/`. The roles are stages in one agent by default, not separate running agents. Use the user's original script and approved canonical attributes, propose new versions rather than overwriting. Ask only for meaningful gaps; label suggested vs approved details.
+3. Resolve episode asset IDs and template revision IDs; generate scene JSON, including timed single-shot or multi-shot beats, exact dialogue, state_in/out and reference bindings. Make explicit approved variants for changes of identity/costume. Carry forward approved actual end state for continuous scenes, never unreviewed footage.
+4. Run `python3 scripts/sdt.py check PROJECT_DIR EPISODE_JSON`. Fix only unequivocal missing/default metadata automatically; report semantic conflicts and ask approval for changes to locked fields, dialogue or camera template. Check actual images for mismatches and record PASS/WARN/UNKNOWN with evidence; the script checks file presence, integrity and roles, not visual content.
+5. Run `python3 scripts/sdt.py compile PROJECT_DIR EPISODE_JSON --model manual` (or `--model higgsfield` using documented public limits). It writes prompt.txt, references.json, validation.json and request.json into a content-keyed run directory per scene, stopping on ERROR. No generation occurs. Show reference order, shot list, prompts and relevant warnings. Provide the generated English prompt in chat when requested.
+6. For generation, discover available tools; use only authorized connected video services, inspect actual schemas, verify capabilities/cost and obtain approval for paid jobs. Do not invent provider tool names or promise automated submission. Full prompt, exact reference bytes/hash and settings must be retained before submission. For manual handoff give prompt and reference order; no API key needed for the compiler. For proprietary or protected music, follow applicable music rules; do not reconstruct missing material.
+7. Inspect actual outputs against approved references, script, timing and neighboring scenes; record failures and unknowns. Prompt repair should preserve successful attributes and change only diagnosed causes. Offer corrective regeneration or editing, not guaranteed fidelity. Save approved state and result in the project, and persist generated files at the user-authorized destination; report storage outcome.
+
+## Commands
+- `new-project WORKSPACE PROJECT_ID [--title TITLE]`: create a new isolated, named project and manifest; refuses reuse.
+- `list-projects WORKSPACE`: list registered local projects.
+- `new-episode PROJECT_DIR EPISODE_ID [--title TITLE]`: create episode subfolders and empty scene plan, bound to its project.
+- `init PROJECT_DIR [--demo]`: initialize or add missing directories without overwriting existing data; use demo only for fictional examples.
+- `check PROJECT_DIR EPISODE_JSON [--model manual|higgsfield]`: deterministic validation.
+- `compile PROJECT_DIR EPISODE_JSON [--model manual|higgsfield]`: validated prompt packs; no provider call.
+- `python3 scripts/test_sdt.py`: deterministic regression tests.
+Use a verified persistent project directory, not the skill folder, for user assets, logs, and output. If using temporary local staging, persist the project to the verified private Drive project folder before delivering; report any failure. Never silently create a replacement folder for an existing project. The skill is reusable code; personal projects are not bundled or shared.
+
+## Resources
+- `references/project-management.md`: project isolation, local and Drive storage, folder rules
+- `references/project-contract.md`: schema and lock semantics
+- `references/director.md`: routing and approval rules
+- `references/agents/*.md`: specialist role contracts
+- `references/adapters.md`: capability profiles and provider boundaries
+- `assets/demo/`: synthetic text-only example, not the user's real assets
