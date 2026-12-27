@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+.venv/
+projects/
+runs/
+deliverables/
+SDT_Workspace/
+*.zip
+.DS_Store
