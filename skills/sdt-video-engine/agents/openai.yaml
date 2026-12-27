@@ -1,0 +1,4 @@
+interface:
+  display_name: "SDT Video Engine"
+  short_description: "Plan consistent AI video with reusable production assets"
+  default_prompt: "Use $sdt-video-engine to create a new video project, validate the storyboard, and compile a prompt."
