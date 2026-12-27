@@ -1,0 +1,83 @@
+{
+  "id": "demo",
+  "scenes": [
+    {
+      "id": "s01",
+      "duration_ms": 15000,
+      "aspect_ratio": "16:9",
+      "cut_mode": "one_take",
+      "storyboard_mode": "locked",
+      "assets": {
+        "pilot": "pilot@1",
+        "guide": "guide@1",
+        "miniature": "miniature@1",
+        "observatory": "observatory@1",
+        "one_take": "one_take@1",
+        "exchange": "exchange@1"
+      },
+      "shots": [
+        {
+          "id": "sh01",
+          "start_ms": 0,
+          "end_ms": 15000,
+          "framing": "medium two-shot",
+          "angle": "eye level",
+          "movement": "locked",
+          "beats": [
+            {
+              "start_ms": 0,
+              "end_ms": 4000,
+              "actor": "pilot",
+              "action": "Tilts toward the window",
+              "dialogue": "d1"
+            },
+            {
+              "start_ms": 4000,
+              "end_ms": 10000,
+              "actor": "guide",
+              "action": "Points toward the telescope",
+              "dialogue": "d2"
+            },
+            {
+              "start_ms": 10000,
+              "end_ms": 15000,
+              "actor": "pilot",
+              "action": "Nods and holds position",
+              "dialogue": "d3"
+            }
+          ]
+        }
+      ],
+      "dialogue": [
+        {
+          "id": "d1",
+          "speaker": "pilot",
+          "text": "Is that a new star?"
+        },
+        {
+          "id": "d2",
+          "speaker": "guide",
+          "text": "No. That is our reflection."
+        },
+        {
+          "id": "d3",
+          "speaker": "pilot",
+          "text": "Then we look brilliant."
+        }
+      ],
+      "references": [],
+      "state_in": {
+        "pilot": "left",
+        "guide": "right"
+      },
+      "state_out": {
+        "pilot": "left",
+        "guide": "right"
+      },
+      "audio": {
+        "ambience": "Quiet observatory room tone",
+        "music": "none"
+      }
+    }
+  ]
+}
