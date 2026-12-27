@@ -1,0 +1,17 @@
+{
+  "id": "one_take",
+  "revision": 1,
+  "type": "storyboard",
+  "approved": true,
+  "attributes": {
+    "cut_mode": "one_take",
+    "shots": [
+      {
+        "framing": "medium two-shot",
+        "angle": "eye level",
+        "movement": "locked"
+      }
+    ]
+  },
+  "references": []
+}
