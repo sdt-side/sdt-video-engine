@@ -1,0 +1,17 @@
+{
+  "id": "guide",
+  "revision": 1,
+  "type": "character",
+  "approved": true,
+  "attributes": {
+    "identity": "Tall white rectangular service robot, two amber optical sensors, two articulated arms",
+    "outfit": "No clothes; white matte shell",
+    "voice": "Calm, dry synthetic voice"
+  },
+  "lock_paths": [
+    "identity",
+    "outfit",
+    "voice"
+  ],
+  "references": []
+}
