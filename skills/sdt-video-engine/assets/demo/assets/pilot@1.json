@@ -1,0 +1,17 @@
+{
+  "id": "pilot",
+  "revision": 1,
+  "type": "character",
+  "approved": true,
+  "attributes": {
+    "identity": "Small round yellow maintenance robot, single blue optical sensor, three short legs",
+    "outfit": "No clothes; yellow painted metal shell",
+    "voice": "Warm, curious synthetic voice"
+  },
+  "lock_paths": [
+    "identity",
+    "outfit",
+    "voice"
+  ],
+  "references": []
+}
