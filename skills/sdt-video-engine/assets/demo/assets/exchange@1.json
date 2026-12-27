@@ -1,0 +1,10 @@
+{
+  "id": "exchange",
+  "revision": 1,
+  "type": "script",
+  "approved": true,
+  "attributes": {
+    "beat_pattern": "question, reply, conclusion"
+  },
+  "references": []
+}
