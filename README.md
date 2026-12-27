@@ -1,0 +1,88 @@
+# SDT Video Engine
+
+**Open, agent-driven video pre-production and prompt compilation.**
+
+SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware video prompts. It is a production workflow layer, not a neural video generator.
+
+**Preview v0.4.0 · MIT license** | [日本語](README.ja.md)
+
+## Architecture
+
+```
+User / multimodal agent
+        ↓
+AI Director → specialist roles
+        ↓
+Versioned assets + script + storyboard
+        ↓
+Static validation → reference inspection (agent)
+        ↓
+Prompt compiler → provider adapter → manual or authorized external generation
+        ↓
+Human / agent review
+```
+
+Engine code stays separate from project files. Explicit project IDs and UUIDs, typed asset folders, content-keyed runs and immutable version references support continuity over multiple episodes. The deterministic CLI checks declared constraints, not visual identity itself.
+
+## Requirements
+
+- Python 3.10 or later; CLI uses only the standard library.
+- Optional: an agent host with multimodal image understanding, filesystem/tool execution and the ability to load the skill or read its instructions. Video input is useful for reviewing results.
+- A connected video generation provider is optional. The engine produces prompts and request records even with no API keys.
+- No specific LLM is required. Codex/ChatGPT, Claude Code or another capable agent are potential hosts if they expose the required capabilities; integrations have not been individually certified.
+
+## Install as an agent skill
+
+Once the repository is available, a compatible skills installer can install it:
+
+```sh
+npx skills add sdt-side/sdt-video-engine --skill sdt-video-engine
+```
+
+Or clone the repository and point your agent at `skills/sdt-video-engine/SKILL.md`. The standard skill contains the Python scripts, contract, role instructions and a fictional demo.
+
+Example request:
+
+> Use SDT Video Engine to create a new project, register my character and style references, make a 15-second storyboard, validate it, and output a generation prompt. Ask before any paid video generation.
+
+## Run locally without an LLM
+
+```sh
+git clone https://github.com/sdt-side/sdt-video-engine.git
+cd sdt-video-engine
+python3 skills/sdt-video-engine/scripts/sdt.py new-project ./SDT_Workspace observatory --title "Observatory"
+python3 skills/sdt-video-engine/scripts/sdt.py init ./SDT_Workspace/projects/observatory --demo
+python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model manual
+python3 skills/sdt-video-engine/scripts/sdt.py new-episode ./SDT_Workspace/projects/observatory ep02
+```
+
+The fictional, text-only robot demo has no image files and intentionally warns that image identity is not verified. Read the generated `runs/<episode>/<scene>/<key>/prompt.txt`, `references.json`, `validation.json` and `request.json`. Use real images only after creating your own project.
+
+## Agent responsibilities
+
+| Stage | Responsibility |
+| --- | --- |
+| Director | Resolve project, approve intent, coordinate work |
+| Character / Style | Reuse canonical appearance and visual language |
+| Script / Storyboard | Keep exact dialogue, timed beats, camera constraints |
+| Continuity | Detect explicit contradictions; inspect images with available visual model |
+| Compiler | Convert resolved plan to ordered prompt and reference map |
+| Generation / Review | Submit only after capability and cost checks; inspect actual output |
+
+These roles are sequential guidance for a single agent by default, not a required multi-agent service.
+
+## What is tested
+
+```sh
+python3 skills/sdt-video-engine/scripts/test_sdt.py
+```
+
+Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The current manual adapter is provider-neutral. The optional Higgsfield profile checks a subset of documented numeric limits; it does not connect to Higgsfield or submit jobs.
+
+## Privacy and limits
+
+- Do not commit user projects, image/audio/video references, API tokens, or paid-generation logs to a public repository.
+- Prefer project-local references, preserve file hashes, and check user authorization for external uploads. No API keys are bundled.
+- Image and video similarity, speech timing, and generated motion are not guaranteed by static checks. A multimodal agent or human must review the actual material.
+- Prompt compilation is deterministic for a fixed project and compiler version; external video output is not.
+- No official affiliation with any model vendor. The workflow is independently implemented.
