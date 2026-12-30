@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Offline SDT prompt compiler. Standard library only."""
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
-VERSION="0.4.0"
+import storyboard
+VERSION="0.5.0"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
-ROLES=set("identity outfit style location_geometry prop composition color_lighting start_frame end_frame continuity_frame".split())
+ROLES=set(storyboard.ROLES)
 TYPES=set("character costume style location prop storyboard script".split())
 SAFE=re.compile(r"^[a-zA-Z0-9_-]+$")
 def dump(x): return json.dumps(x,ensure_ascii=False,sort_keys=True,indent=2)
@@ -173,7 +174,7 @@ def inspect(root,episode,model):
                     if len(target)!=len(shots): err("E003",p,"Locked shot count conflict")
                     for j,(t,sh) in enumerate(zip(target,shots)):
                         for k,v in t.items():
-                            if k in {"framing","angle","movement","start_ms","end_ms"} and sh.get(k)!=v: err("E003",p,f"Locked shot {j} {k} conflict")
+                            if k in {"framing","angle","movement","start_ms","end_ms","direction"} and sh.get(k)!=v: err("E003",p,f"Locked shot {j} {k} conflict")
         dialogue={}; used=set()
         for d in s.get("dialogue",[]):
             did=d.get("id")
@@ -208,9 +209,13 @@ def inspect(root,episode,model):
                 if k in state and state[k]!=v: err("E006",p,f"Continuity mismatch: {k}")
                 elif k not in state: warn("W005",p,f"Incoming state unknown: {k}")
         previous=s.get("state_out",{})
+        storyboard.validate(s,amap,refs,model,p,err,warn)
         compiled.append(dict(scene=s,assets=amap,references=refs,dialogue=dialogue))
     return issues,compiled
-def prompt(pack):
+def prompt(pack, model="manual"):
+    s=pack["scene"]
+    if model in storyboard.COMMON_MODELS or any(k in s for k in ("direction","anime")) or any("direction" in sh or any("performance" in b for b in sh.get("beats",[])) for sh in s["shots"]):
+        return storyboard.render(pack,model)
     s=pack["scene"]; a=pack["assets"]; d=pack["dialogue"]; refs=pack["references"]
     lines=[f"FORMAT: {s['aspect_ratio']}, {s['duration_ms']/1000:g} seconds. "+("One uninterrupted shot; no cuts." if s["cut_mode"]=="one_take" else "Follow the stated cuts."),"ASSET BINDINGS:"]
     for alias,obj in a.items():
@@ -239,7 +244,7 @@ def main():
     x=sub.add_parser("new-episode"); x.add_argument("project",type=pathlib.Path); x.add_argument("id"); x.add_argument("--title")
     x=sub.add_parser("list-projects"); x.add_argument("workspace",type=pathlib.Path)
     for cmd in ("check","compile"):
-        x=sub.add_parser(cmd); x.add_argument("project",type=pathlib.Path); x.add_argument("episode",type=pathlib.Path); x.add_argument("--model",choices=["manual","higgsfield"],default="manual")
+        x=sub.add_parser(cmd); x.add_argument("project",type=pathlib.Path); x.add_argument("episode",type=pathlib.Path); x.add_argument("--model",choices=storyboard.MODELS,default="manual")
     args=p.parse_args()
     try:
         if args.cmd=="new-project": print(new_project(args.workspace,args.id,args.title)); return 0
@@ -254,8 +259,8 @@ def main():
             for pack in packs:
                 request=dict(compiler_version=VERSION,model=args.model,episode=episode["id"],project_uid=episode.get("project_uid"),**pack)
                 run=contained(root,pathlib.Path("runs")/episode["id"]/pack["scene"]["id"]/key(request)[:24]); run.mkdir(parents=True,exist_ok=True)
-                (run/"prompt.txt").write_text(prompt(pack),encoding="utf-8")
-                write(run/"references.json",pack["references"]); write(run/"request.json",request); write(run/"validation.json",issues)
+                (run/"prompt.txt").write_text(prompt(pack,args.model),encoding="utf-8")
+                write(run/"storyboard.json",storyboard.board(pack,args.model)); write(run/"references.json",pack["references"]); write(run/"request.json",request); write(run/"validation.json",issues)
                 print(f"Compiled: {run}")
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as e:

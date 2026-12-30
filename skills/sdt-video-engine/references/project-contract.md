@@ -9,3 +9,6 @@ JSON; paths relative to project root; exact IDs as id@revision. Time in integer 
 - Reference file IDs must exist in selected assets; roles and hashes must match. Reference ordering equals prompt order. No explicit references is a warning, not proof of visual identity.
 - Overrides of locked values are errors, not auto-repaired. Other overrides are included in the prompt; new canonical revisions require user approval.
 - Output run directory is content-addressed by model, compiler version, scene, resolved assets and exact reference hashes. Request records are not provider API payloads.
+
+## Optional v0.5 extension
+See [shared direction and storyboard contract](storyboard-engine.md) for scene, shot and beat direction fields, anime motion/art style, storyboard and motion image roles, validation and output. Legacy scene JSON remains supported.

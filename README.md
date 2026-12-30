@@ -4,7 +4,7 @@
 
 SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.4.0 · MIT license** | [日本語](README.ja.md)
+**Preview v0.5.0 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -13,7 +13,7 @@ User / multimodal agent
         ↓
 AI Director → specialist roles
         ↓
-Versioned assets + script + storyboard
+Versioned assets + script + storyboard + shared direction
         ↓
 Static validation → reference inspection (agent)
         ↓
@@ -56,7 +56,17 @@ python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/
 python3 skills/sdt-video-engine/scripts/sdt.py new-episode ./SDT_Workspace/projects/observatory ep02
 ```
 
-The fictional, text-only robot demo has no image files and intentionally warns that image identity is not verified. Read the generated `runs/<episode>/<scene>/<key>/prompt.txt`, `references.json`, `validation.json` and `request.json`. Use real images only after creating your own project.
+The fictional, text-only robot demo has no image files and intentionally warns that image identity is not verified. Read the generated `runs/<episode>/<scene>/<key>/prompt.txt`, `references.json`, `validation.json`, `request.json` and `storyboard.json`. Use real images only after creating your own project.
+
+## Shared Storyboard Engine (v0.5)
+
+```sh
+python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model seedance-2.0
+python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model seedance-2.5
+python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model muse-video-2
+```
+
+Optional scene direction, shot staging, actor performance, anime art/motion style, storyboard image references, and camera/transition contradiction checks extend the existing format without migrating old projects. Exact timing stays in the plan; Seedance defaults to ordered shots and Muse to time codes, with a per-scene override. See the [direction contract](skills/sdt-video-engine/references/storyboard-engine.md) and [source-backed adapters](skills/sdt-video-engine/references/adapters.md). The output is a manual handoff, not a rendered storyboard image or a submitted video job.
 
 ## Agent responsibilities
 
@@ -66,7 +76,7 @@ The fictional, text-only robot demo has no image files and intentionally warns t
 | Character / Style | Reuse canonical appearance and visual language |
 | Script / Storyboard | Keep exact dialogue, timed beats, camera constraints |
 | Continuity | Detect explicit contradictions; inspect images with available visual model |
-| Compiler | Convert resolved plan to ordered prompt and reference map |
+| Compiler | Convert resolved plan to ordered prompt and reference map + editable storyboard |
 | Generation / Review | Submit only after capability and cost checks; inspect actual output |
 
 These roles are sequential guidance for a single agent by default, not a required multi-agent service.
@@ -77,7 +87,7 @@ These roles are sequential guidance for a single agent by default, not a require
 python3 skills/sdt-video-engine/scripts/test_sdt.py
 ```
 
-Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The current manual adapter is provider-neutral. The optional Higgsfield profile checks a subset of documented numeric limits; it does not connect to Higgsfield or submit jobs.
+Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common renderer, anime direction, reference mapping, timing, conflicts and model limits. The optional Higgsfield profile checks a subset of documented numeric limits; it does not connect to Higgsfield or submit jobs.
 
 ## Privacy and limits
 
