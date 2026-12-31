@@ -15,3 +15,7 @@ See [shared direction and storyboard contract](storyboard-engine.md) for scene, 
 
 ## v0.5.3 shot and action checks
 A `one_take` scene requires exactly one shot; `multi_cut` requires at least two. An absent, null, or blank beat action emits warning W009 (dialogue-only, performance-only, or intentional stillness may be valid); a non-string action other than null is an error. Keep explicit stillness as a normal action string. Empty beat lists remain permitted for scenery or establishing shots. Compilation does not invent missing movement or alter dialogue.
+
+## v0.6.0 optional anime extension
+
+See [anime continuity](anime-continuity.md) for versioned cast performance, stage layout, reference roles and planned dialogue clocks. These fields are not required for existing projects.

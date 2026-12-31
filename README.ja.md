@@ -2,7 +2,7 @@
 
 マルチモーダルAIエージェント向けの映像制作ワークフローとプロンプトコンパイラです。キャラクター、画風、場所、絵コンテ、台本を独立して管理し、シーンに合わせて再利用します。
 
-**試験公開 v0.5.3 / MIT**
+**試験公開 v0.6.0 / MIT**
 
 ## 動作環境
 - Python 3.10以上（標準ライブラリのみ）。
@@ -39,6 +39,20 @@ npx skills add sdt-side/sdt-video-engine --skill sdt-video-engine
 - [演出データ仕様](skills/sdt-video-engine/references/storyboard-engine.md)・[モデル別仕様と参照資料](skills/sdt-video-engine/references/adapters.md)
 
 既存作品の移行は不要です。実際の絵コンテ画像生成や動画生成API接続は含みません。
+
+## v0.6.0 — Performance & Continuity Update
+
+共有Storyboard層のアニメ専用・任意拡張です。
+
+- キャラの恒常的な声域・話法・演技を正典に保持し、ビート単位の演技と分離。
+- 同じ舞台リビジョンの固定配置文を全クリップへ原文のまま展開。矛盾はエラー。
+- モデル／キャストシートはデザイン参照専用。同一の登録画像を開始フレームに指定することを防止。画像内容は目視確認が必要。
+- 台詞ガイドJSON／Markdownにクリップ内時刻と計画上の全編時刻を併記。実際の編集・発声時刻ではありません。
+- 映像のみ→音のみ→字幕→マスターの手動レビュー手順。自動QCは変更しません。
+
+[アニメ継続性仕様（英語）](skills/sdt-video-engine/references/anime-continuity.md)・[検品手順（英語）](skills/sdt-video-engine/references/post-production-review.md)
+
+実写と既存入力の互換性を維持。生成サービス接続、音声生成、Klingアダプターなし。別エンジンの本体を統合しません。
 
 ## 安定性アップデート（v0.5.1）
 不正な絵コンテモードと音響データを拒否します。JSONの項目順を正規化し、配列の順番は維持します。全シーンを事前検査してから出力します。

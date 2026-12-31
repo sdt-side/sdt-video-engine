@@ -1,4 +1,5 @@
 """Shared, offline direction layer. No generation or provider API calls."""
+import anime_continuity
 import json
 import re
 
@@ -12,8 +13,10 @@ ROLES = {
     "end_frame": "closing frame", "continuity_frame": "continuity reference only, not necessarily the opening frame",
     "storyboard": "shot order and staging only, not the character design or a final composite",
     "motion": "pose and implied movement only, not identity or visual style",
+    "model_sheet": "character design reference only, never the opening frame",
+    "cast_sheet": "cast design reference only, never the opening frame",
 }
-SCENE_FIELDS = {"medium", "intent", "environment", "lighting", "visual_style", "continuity", "constraints", "timing"}
+SCENE_FIELDS = {"medium", "intent", "environment", "lighting", "visual_style", "continuity", "constraints", "timing", "stage_layout"}
 SHOT_FIELDS = {"composition", "blocking", "focus", "lighting", "transition", "sound"}
 BEAT_FIELDS = {"expression", "gaze", "pose", "delivery"}
 ANIME_FIELDS = {"art_style", "motion_style", "linework", "shading", "compositing", "effects"}
@@ -147,11 +150,15 @@ def tag(model, index):
 def board(pack, model):
     """Editable planning record; exact times remain even with ordered prompt output."""
     s = pack["scene"]
-    return {"scene_id": s["id"], "duration_ms": s["duration_ms"], "aspect_ratio": s["aspect_ratio"],
+    result={"scene_id": s["id"], "duration_ms": s["duration_ms"], "aspect_ratio": s["aspect_ratio"],
             "cut_mode": s["cut_mode"], "direction": s.get("direction", {}), "anime": s.get("anime", {}),
             "state_in": s.get("state_in", {}), "state_out": s.get("state_out", {}),
             "references": [dict(r, label=tag(model, i), purpose=ROLES[r["role"]]) for i, r in enumerate(pack["references"], 1)],
             "shots": s["shots"], "dialogue": s.get("dialogue", []), "audio": s.get("audio", {})}
+
+    if "anime_continuity" in pack:
+        result["anime_continuity"]=pack["anime_continuity"]
+    return result
 
 def value(v):
     return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, sort_keys=True)
@@ -167,14 +174,21 @@ def render(pack, model):
     lines = [f"Create a {s['duration_ms']/1000:g}-second {medium} scene in {s['aspect_ratio']} format.",
              "One continuous shot, no cuts." if s["cut_mode"] == "one_take" else "Follow the shot order and transitions."]
     lines += details(direction, ("intent", "environment", "lighting", "visual_style"))
+    context=pack.get("anime_continuity",{})
+    if context.get("cast"):
+        lines.append("Canonical cast performance:")
+        for alias,record in context["cast"].items():
+            lines.append(alias+": "+"; ".join(k.replace("_"," ")+": "+record["performance"][k] for k in anime_continuity.PERFORMANCE_FIELDS if k in record["performance"]))
+    if context.get("stage_layout"):
+        lines.append("Stage layout: "+context["stage_layout"]["text"])
     for alias, obj in assets.items():
         if obj["type"] in ("storyboard", "script"):
             continue
-        attrs = dict(obj.get("attributes", {}), **s.get("overrides", {}).get(alias, {}))
+        attrs = anime_continuity.prompt_attributes(obj,s.get("overrides", {}).get(alias, {}))
         if attrs:
             lines.append(f"{alias} ({obj['type']}): " + "; ".join(f"{k}: {value(v)}" for k,v in sorted(attrs.items())) + ".")
-        if obj.get("lock_paths"):
-            lines.append(f"Preserve {alias}'s " + ", ".join(obj["lock_paths"]) + ".")
+        if anime_continuity.prompt_locks(obj):
+            lines.append(f"Preserve {alias}'s " + ", ".join(anime_continuity.prompt_locks(obj)) + ".")
     if b["references"]:
         lines.append("References:")
         for r in b["references"]:

@@ -36,3 +36,7 @@ The new model modes share one prompt renderer; timing defaults to ordered shots 
 Camera movement is checked by sequential phases (e.g. "locked at first, then slow pan" is valid); simultaneous locked/static camera and motion in one phase is an error. Negated moves and locked focus/fixed position are not treated as camera lock conflicts. Complex prose still needs agent review.
 Explicit scene constraints prohibiting music or background music conflict with enabled music settings in `audio.music`, `audio.bgm`, `audio.background_music`, or `audio.score`. No BGM is compatible with explicit diegetic-only music; no music is not. Dialogue, ambience and effects remain independent. This is conservative phrase screening, not general semantic understanding.
 References use PNG, JPEG, GIF or WebP content checks in addition to SHA-256, without a decoder or visual comparison.
+
+## Anime-only performance & continuity (v0.6.0)
+
+See [the optional extension](anime-continuity.md) for fixed character performance, shared stage layout, design-sheet roles, and clip/episode dialogue guides. The shared renderer gates these features by explicit anime medium. Live-action retains its existing direction contract.

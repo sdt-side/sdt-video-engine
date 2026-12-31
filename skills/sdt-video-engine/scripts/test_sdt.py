@@ -335,4 +335,108 @@ class FinalStabilityTests(unittest.TestCase):
             with self.subTest(value=value,model=model):
                 issues,_=sdt.inspect(self.root,self.e,model)
                 self.assertTrue(any(x["code"]=="E010" and x["severity"]=="ERROR" and x["path"].endswith(".action") for x in issues))
+class AnimeContinuityTests(unittest.TestCase):
+ def setUp(self):
+    self.tmp=tempfile.TemporaryDirectory(); self.root=pathlib.Path(self.tmp.name)
+    sdt.init(self.root,True); self.path=self.root/"episodes/demo/episode.json"; self.e=sdt.read(self.path)
+    self.s=self.e["scenes"][0]; self.s["direction"]={"medium":"anime"}
+    self.actor=self.s["dialogue"][0]["speaker"]
+    self.loc=next(k for k,v in self.s["assets"].items() if sdt.resolve_asset(self.root,v)["type"]=="location")
+    self.voice={"voice_register":"Clear middle register","speech_style":"Concise and courteous","acting_notes":"Pause before answering"}
+    self.layout="Window left; bench right. Keep the doorway behind."
+ def tearDown(self): self.tmp.cleanup()
+ def asset(self,alias):
+    a=sdt.resolve_asset(self.root,self.s["assets"][alias]); p=self.root/sdt.ASSET_DIRS[a["type"]]/(self.s["assets"][alias]+".json")
+    if not p.exists(): p=self.root/"assets"/(self.s["assets"][alias]+".json")
+    return p,a
+ def set_attr(self,alias,k,v):
+    p,a=self.asset(alias); a["attributes"][k]=v; sdt.write(p,a)
+ def errors(self,model="manual"):
+    return [x["code"] for x in sdt.inspect(self.root,self.e,model)[0] if x["severity"]=="ERROR"]
+ def second(self):
+    b=copy.deepcopy(self.s); b["id"]="s02"; b["state_in"]=copy.deepcopy(self.s.get("state_out",{})); self.e["scenes"].append(b); return b
+ def test_cast_layout_all_profiles(self):
+    self.set_attr(self.actor,"performance",self.voice); self.set_attr(self.loc,"stage_layout",self.layout)
+    self.s["shots"][0]["beats"][0]["performance"]={"delivery":"Whisper"}
+    self.second()
+    for model in sdt.storyboard.MODELS:
+        self.assertFalse(self.errors(model),model)
+        for pack in sdt.inspect(self.root,self.e,model)[1]:
+            prompt=sdt.prompt(pack,model)
+            self.assertIn("Canonical cast performance:",prompt); self.assertIn("voice register: Clear middle register",prompt)
+            self.assertEqual(prompt.count("Stage layout: "+self.layout),1)
+            self.assertIn("Whisper",prompt); self.assertEqual(pack["anime_continuity"]["cast"][self.actor]["performance"],self.voice)
+ def test_direct_stage_propagation_and_conflict(self):
+    b=self.second(); b["direction"]["stage_layout"]=self.layout
+    self.assertFalse(self.errors())
+    for pack in sdt.inspect(self.root,self.e,"manual")[1]: self.assertEqual(pack["anime_continuity"]["stage_layout"]["text"],self.layout)
+    self.s["direction"]["stage_layout"]="Different layout"
+    self.assertIn("E002",self.errors())
+ def test_invalid_and_locked_fields(self):
+    for value in ("",{"voice_register":" "},{"unknown":"x"},[]):
+        self.set_attr(self.actor,"performance",value); self.assertIn("E012",self.errors())
+    self.set_attr(self.actor,"performance",self.voice)
+    self.s["overrides"]={self.actor:{"performance":{"voice_register":"Different"}}}
+    self.assertIn("E002",self.errors()); self.s.pop("overrides")
+    self.set_attr(self.loc,"stage_layout","")
+    self.assertIn("E012",self.errors())
+    self.set_attr(self.loc,"stage_layout",self.layout); self.s["direction"]["stage_layout"]="Wrong"
+    self.assertIn("E002",self.errors())
+ def test_live_action_no_leak_and_absent_optional(self):
+    self.assertFalse(self.errors())
+    self.set_attr(self.actor,"performance",self.voice); self.set_attr(self.loc,"stage_layout",self.layout)
+    self.s["direction"]={"medium":"live_action"}
+    for model in sdt.storyboard.MODELS:
+        self.assertFalse(self.errors(model)); pack=sdt.inspect(self.root,self.e,model)[1][0]
+        self.assertNotIn("anime_continuity",pack); prompt=sdt.prompt(pack,model)
+        self.assertNotIn(self.layout,prompt); self.assertNotIn("Clear middle register",prompt)
+    self.s["direction"]["stage_layout"]=self.layout; self.assertIn("E012",self.errors())
+ def test_sheet_references_and_start_frame(self):
+    p,a=self.asset(self.actor)
+    img=self.root/"assets/media/characters/sheet.png"; img.write_bytes(image_fixture("PNG"))
+    still=self.root/"assets/media/characters/still.jpg"; still.write_bytes(image_fixture("JPEG"))
+    def ref(id,role,file): return {"id":id,"role":role,"file":str(file.relative_to(self.root)),"sha256":sdt.sha(file)}
+    a["references"]=[ref("sheet","model_sheet",img),ref("cast","cast_sheet",img),ref("bad","start_frame",img),ref("still","start_frame",still)]; sdt.write(p,a)
+    self.s["references"]=[{"asset":self.actor,"id":"bad"}]; self.assertIn("E009",self.errors())
+    self.s["references"]=[{"asset":self.actor,"id":x} for x in ("sheet","cast","still")]
+    for model in sdt.storyboard.MODELS:
+        self.assertFalse(self.errors(model)); pack=sdt.inspect(self.root,self.e,model)[1][0]
+        self.assertIn("never the opening frame",sdt.prompt(pack,model))
+    self.s["direction"]={"medium":"live_action"}; self.assertIn("E012",self.errors())
+ def test_two_clocks_and_outputs(self):
+    import anime_continuity
+    self.set_attr(self.actor,"performance",self.voice)
+    self.s["dialogue"][0]["text"]="「待って」|\n次"
+    b=self.second(); b["timeline_start_ms"]=20000
+    issues,packs=sdt.inspect(self.root,self.e,"manual"); self.assertFalse(self.errors())
+    first,second=[anime_continuity.dialogue_guide(p) for p in packs]
+    a,z=first["lines"][0],second["lines"][0]
+    self.assertEqual(z["episode_start_ms"],20000+a["clip_start_ms"])
+    self.assertEqual(z["episode_end_ms"],20000+a["clip_end_ms"])
+    self.assertEqual(z["text"],a["text"]); self.assertIn("planned_episode_not_final_edit",second["clock"])
+    self.assertIn("00:00:20",anime_continuity.markdown(second))
+    sdt.write(self.path,self.e)
+    args=[sys.executable,str(pathlib.Path(sdt.__file__)),"compile",str(self.root),"episodes/demo/episode.json"]
+    for _ in range(2): self.assertEqual(subprocess.run(args,capture_output=True).returncode,0)
+    self.assertEqual(len(list((self.root/"runs").rglob("dialogue_guide.json"))),2)
+    self.assertEqual(len(list((self.root/"runs").rglob("dialogue_guide.md"))),2)
+    b.pop("timeline_start_ms"); self.assertEqual(sdt.inspect(self.root,self.e,"manual")[1][1]["anime_continuity"]["planned_episode_start_ms"],self.s["duration_ms"])
+    b["timeline_start_ms"]=1; self.assertIn("E004",self.errors())
+
+ def test_invalid_later_anime_scene_writes_no_outputs(self):
+    b=self.second(); b["timeline_start_ms"]=1
+    sdt.write(self.path,self.e)
+    for model in sdt.storyboard.MODELS:
+        result=subprocess.run([sys.executable,str(pathlib.Path(sdt.__file__)),"compile",str(self.root),"episodes/demo/episode.json","--model",model],capture_output=True)
+        self.assertEqual(result.returncode,2)
+    self.assertEqual(list((self.root/"runs").iterdir()),[])
+ def test_live_compile_no_guide(self):
+    self.s["direction"]={"medium":"live_action"}
+    self.set_attr(self.actor,"performance",self.voice)
+    self.set_attr(self.loc,"stage_layout",self.layout)
+    sdt.write(self.path,self.e)
+    result=subprocess.run([sys.executable,str(pathlib.Path(sdt.__file__)),"compile",str(self.root),"episodes/demo/episode.json"],capture_output=True)
+    self.assertEqual(result.returncode,0)
+    self.assertFalse(list((self.root/"runs").rglob("dialogue_guide.*")))
+    self.assertNotIn(self.layout,next((self.root/"runs").rglob("prompt.txt")).read_text())
 if __name__=="__main__": unittest.main()

@@ -4,7 +4,7 @@
 
 SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.5.3 · MIT license** | [日本語](README.ja.md)
+**Preview v0.6.0 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -88,6 +88,20 @@ python3 skills/sdt-video-engine/scripts/test_sdt.py
 ```
 
 Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common renderer, anime direction, reference mapping, timing, conflicts and model limits. The optional Higgsfield profile checks a subset of documented numeric limits; it does not connect to Higgsfield or submit jobs.
+
+## v0.6.0 — Performance & Continuity Update
+
+Anime-only optional extension to the shared Storyboard Engine:
+
+- Versioned character voice register, speech style and acting notes, separate from beat delivery.
+- Verbatim stage layout across clips sharing a location revision; conflicting layouts are rejected.
+- Model/cast sheets are design references, never opening frames. Static checks detect identical registered image bytes; visual inspection is still required.
+- `dialogue_guide.json` and `dialogue_guide.md` carry clip-local and planned episode clocks for casting/ADR.
+- Manual picture-only → sound-only → captions → master review procedure. No automated QC change.
+
+[Anime continuity contract](skills/sdt-video-engine/references/anime-continuity.md) · [Post-production review](skills/sdt-video-engine/references/post-production-review.md)
+
+Live-action and legacy inputs remain supported. No provider connection, synthesis, or Kling adapter is introduced. The standalone engines are not merged into this repository.
 
 ## Stability update (v0.5.1)
 Unknown storyboard modes and malformed audio now fail both check and compile. Mapping keys are canonicalized without reordering arrays, and run keys cover the complete output and validation record. All scenes are preflighted before any run is written.
