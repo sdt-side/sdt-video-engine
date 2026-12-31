@@ -4,7 +4,7 @@
 
 SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.5.1 · MIT license** | [日本語](README.ja.md)
+**Preview v0.5.2 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -91,6 +91,9 @@ Static validation, project isolation, versioned asset resolution, camera and tim
 
 ## Stability update (v0.5.1)
 Unknown storyboard modes and malformed audio now fail both check and compile. Mapping keys are canonicalized without reordering arrays, and run keys cover the complete output and validation record. All scenes are preflighted before any run is written.
+
+## Stability update (v0.5.2)
+Sequential camera moves are distinguished from same-phase contradictions. Explicit no-music constraints are checked against music settings. References must pass basic PNG, JPEG, GIF or WebP container screening in addition to SHA-256. This is not pixel decoding or arbitrary prose validation.
 
 ## Privacy and limits
 

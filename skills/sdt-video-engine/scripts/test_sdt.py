@@ -1,5 +1,9 @@
 import copy, pathlib, tempfile, unittest, subprocess, sys
 import sdt
+# Actual tiny, synthetic raster fixtures; no imaging dependency at runtime.
+from base64 import b64decode
+IMAGE_FIXTURES = {'PNG': 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGM0SpnGwMDAxMDAwMDAAAAN1gEwpPE8dQAAAABJRU5ErkJggg==', 'JPEG': '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDmqKKK908U/9k=', 'GIF': 'R0lGODdhAgACAIEAADJklgAAAAAAAAAAACwAAAAAAgACAAAIBgABCAQQEAA7', 'WEBP': 'UklGRjgAAABXRUJQVlA4ICwAAADwAQCdASoCAAIAAUAmJaACdLoB+AAETAAA/vAb3/8btxhvwXf770BvAwAAAA=='}
+def image_fixture(fmt): return b64decode(IMAGE_FIXTURES[fmt])
 class Test(unittest.TestCase):
  def setUp(self):
     self.tmp=tempfile.TemporaryDirectory(); self.root=pathlib.Path(self.tmp.name)
@@ -124,7 +128,7 @@ class StoryboardTests(unittest.TestCase):
     self.assertNotIn("E007",self.errors("seedance-2.5"))
  def test_reference_labels_and_lock(self):
     p=self.root/"assets/characters/pilot@1.json"; a=sdt.read(p)
-    img=self.root/"assets/media/characters/test.png"; img.write_bytes(b"fictional fixture, not visually verified")
+    img=self.root/"assets/media/characters/test.png"; img.write_bytes(image_fixture("PNG"))
     a["references"]=[{"id":"face","role":"identity","file":str(img.relative_to(self.root)),"sha256":sdt.sha(img)},
                      {"id":"plan","role":"storyboard","file":str(img.relative_to(self.root)),"sha256":sdt.sha(img)}]
     sdt.write(p,a); self.scene["references"]=[{"asset":"pilot","id":"face"},{"asset":"pilot","id":"plan"}]
@@ -216,4 +220,63 @@ class StabilityTests(unittest.TestCase):
     self.assertEqual(self.cli(e,"compile").returncode,0)
     self.assertEqual(len(list((self.root/"runs/demo/s01").glob("*/validation.json"))),2)
     self.assertEqual(first[0].read_bytes(),saved)
+class MediumStabilityTests(unittest.TestCase):
+ def setUp(self):
+    self.tmp=tempfile.TemporaryDirectory(); self.root=pathlib.Path(self.tmp.name)
+    sdt.init(self.root,True); self.e=sdt.read(self.root/"episodes/demo/episode.json")
+    self.scene=self.e["scenes"][0]
+ def tearDown(self): self.tmp.cleanup()
+ def errors(self):
+    return [x for x in sdt.inspect(self.root,self.e,"muse-video-2")[0] if x["severity"]=="ERROR"]
+ def test_sequential_and_negated_camera_motion(self):
+    self.scene["storyboard_mode"]="adaptive"
+    for movement in ("locked at first, then slow pan","static camera followed by a slow push-in","pan then locked-off","locked-off, no pan or zoom","locked focus while panning","fixed camera position, slow pan"):
+        self.scene["shots"][0]["movement"]=movement
+        with self.subTest(movement=movement): self.assertEqual(self.errors(),[])
+ def test_simultaneous_camera_conflicts(self):
+    self.scene["storyboard_mode"]="adaptive"
+    for movement in ("static pan","locked camera and slow zoom","locked-off while panning"):
+        self.scene["shots"][0]["movement"]=movement
+        with self.subTest(movement=movement): self.assertTrue(any(x["code"]=="E012" for x in self.errors()))
+ def reference(self,data):
+    alias,aid=next((alias,aid) for alias,aid in self.scene["assets"].items() if sdt.resolve_asset(self.root,aid)["type"]=="character")
+    p=self.root/"assets/characters"/(aid+".json"); a=sdt.read(p)
+    f=self.root/"assets/media/characters/test.png"; f.write_bytes(data)
+    a["references"]=[{"id":"test","role":"identity","file":str(f.relative_to(self.root)),"sha256":sdt.sha(f)}]
+    sdt.write(p,a); self.scene["references"]=[{"asset":alias,"id":"test"}]
+ def test_real_image_containers(self):
+    for fmt in IMAGE_FIXTURES:
+        self.reference(image_fixture(fmt))
+        with self.subTest(fmt=fmt): self.assertEqual(self.errors(),[])
+ def test_invalid_image_matching_hash(self):
+    for data in (b"not an image",b"\x89PNG\r\n\x1a\n",b"\xff\xd8\xff\xd9",b"GIF89a"+b"x"*30,b"RIFF"+b"x"*4+b"WEBP"+b"x"*20,image_fixture("PNG")[:-5],image_fixture("WEBP")[:-2]):
+        self.reference(data)
+        with self.subTest(data=data[:15]): self.assertTrue(any(x["code"]=="E009" for x in self.errors()))
+ def test_music_conflict(self):
+    for constraint in ("No background music","No music","No subtitles or background music","Without BGM","BGM無し","背景音楽なし"):
+        self.scene["direction"]={"constraints":constraint}
+        self.scene["audio"]={"music":"Upbeat orchestral score"}
+        with self.subTest(constraint=constraint): self.assertTrue(any(x["code"]=="E012" for x in self.errors()))
+    self.scene["direction"]={}; self.scene["audio"]={"music":"none","bgm":"soft piano"}
+    self.assertTrue(any(x["code"]=="E012" for x in self.errors()))
+ def test_music_compatible(self):
+    for constraint,music in (("No background music","none"),("No subtitles or background music","off"),("No BGM","diegetic music only"),("No subtitles","gentle original score"),("BGM無し",False)):
+        self.scene["direction"]={"constraints":constraint}; self.scene["audio"]={"music":music,"ambience":"Train wheels"}
+        with self.subTest(constraint=constraint,music=music): self.assertEqual(self.errors(),[])
+    self.scene["direction"]={"constraints":"No music"}; self.scene["audio"]={"music":"diegetic music only"}
+    self.assertTrue(any(x["code"]=="E012" for x in self.errors()))
+ def test_cli_rejects_middle_conflicts_without_outputs(self):
+    path=self.root/"episodes/demo/episode.json"
+    for scenario in ("camera","image","music"):
+        self.e=sdt.read(path); self.scene=self.e["scenes"][0]
+        if scenario=="camera":
+            self.scene["storyboard_mode"]="adaptive"; self.scene["shots"][0]["movement"]="locked pan"
+        elif scenario=="image": self.reference(b"not an image")
+        else:
+            self.scene["direction"]={"constraints":"No BGM"}; self.scene["audio"]={"music":"Piano score"}
+        temp=self.root/"episodes/demo/test.json"; sdt.write(temp,self.e)
+        for command in ("check","compile"):
+            p=subprocess.run([sys.executable,str(pathlib.Path(sdt.__file__)),command,str(self.root),"episodes/demo/test.json","--model","muse-video-2"],capture_output=True,text=True)
+            with self.subTest(scenario=scenario,command=command): self.assertEqual(p.returncode,2)
+        self.assertEqual(list((self.root/"runs").iterdir()),[])
 if __name__=="__main__": unittest.main()

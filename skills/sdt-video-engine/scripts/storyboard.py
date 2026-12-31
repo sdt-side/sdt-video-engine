@@ -27,6 +27,58 @@ def validate_fields(obj, allowed, path, err):
             err("E012", path, f"Unknown or empty direction field: {k}")
     return obj
 
+# Check camera instructions by phase, not by co-occurrence anywhere in a shot.
+_MOTION = r"(?:pan(?:s|ning)?|tilt(?:s|ing)?|dolly(?:ing)?|zoom(?:s|ing)?|track(?:s|ing)?|push(?:es|ing)?|pull(?:s|ing)?|orbit(?:s|ing)?)"
+_STATIC = r"\b(?:locked(?:[- ]off)?|static|fixed|stationary)\b(?!\s+(?:focus|focal length|lens|(?:camera )?position|subject|background|exposure|shutter|aperture|white balance))"
+_PHASES = re.compile(r"\b(?:then|followed by|before|after|until|later|subsequently|next)\b|その後|続いて",re.I)
+
+def camera_issues(movement, path, err, warn):
+    for phase in _PHASES.split(movement):
+        # A negated movement is not a movement. Remove coordinated negatives too.
+        phase = re.sub(r"\b(?:no|without|never|not|do not)\s+(?:any\s+)?"+_MOTION+r"(?:\s+(?:or|and)\s+"+_MOTION+r")*", "", phase, flags=re.I)
+        motions=re.findall(r"\b"+_MOTION+r"\b",phase,re.I)
+        if motions and re.search(_STATIC,phase,re.I):
+            err("E012",path,"Static camera conflicts with moving camera in the same phase")
+        elif len(motions)>1:
+            warn("W008",path,"Multiple camera motions in one phase; prefer one primary motion")
+
+_MUSIC_TERM=r"(?:background music|background score|musical score|bgm|music|score)"
+def music_ban(text):
+    """Return a conservative scope for an explicit no-music instruction."""
+    if not isinstance(text,str): return None
+    text=text.casefold()
+    scopes=[]
+    for m in re.finditer(r"\b(?:no|without|omit|disable)\s+(?:(?:subtitles?|captions?|added text|sound effects?|dialogue)\s+(?:or|and)\s+)*"+r"("+_MUSIC_TERM+r")\b",text):
+        scopes.append("all" if m.group(1)=="music" else "background")
+    if re.search(r"\bmusic[- ]free\b|(?<!背景)音楽\s*(?:なし|無し|不要|禁止)|(?<!背景)音楽を入れない",text): scopes.append("all")
+    if re.search(r"(?:bgm|背景音楽)\s*(?:なし|無し|不要|禁止|オフ)|(?:bgm|背景音楽)を入れない",text): scopes.append("background")
+    return "all" if "all" in scopes else "background" if scopes else None
+
+def music_setting(value):
+    """Return off, diegetic, on, or unknown; never infer a song from prose."""
+    if value is None or value is False: return "off"
+    if value is True: return "on"
+    if isinstance(value,dict):
+        if value.get("enabled") is False: return "off"
+        if value.get("enabled") is True: return "on"
+        return music_setting(value["description"]) if "description" in value else "unknown"
+    if not isinstance(value,str): return "unknown"
+    text=value.strip().casefold()
+    if not text or text in ("none","off","disabled","silent","なし","無し","不要") or music_ban(text): return "off"
+    if re.search(r"\b(?:only diegetic|diegetic only|diegetic music only|in-world music only|on-screen music only)\b",text): return "diegetic"
+    return "on"
+
+def validate_music(scene, direction, path, err):
+    audio=scene.get("audio",{})
+    if not isinstance(audio,dict): return  # schema error emitted by the core
+    scope=music_ban(direction.get("constraints"))
+    settings={k:music_setting(v) for k,v in audio.items() if k.casefold().replace(" ","_") in ("music","bgm","background_music","score")}
+    for k,setting in settings.items():
+        if (scope=="all" and setting in ("on","diegetic")) or (scope=="background" and setting=="on"):
+            err("E012",path+".audio",f"Music constraint conflicts with audio.{k}")
+    if "off" in settings.values() and "on" in settings.values():
+        err("E012",path+".audio","Conflicting music settings")
+
 def validate(scene, assets, refs, model, path, err, warn):
     direction = validate_fields(scene.get("direction", {}), SCENE_FIELDS, path+".direction", err)
     medium = direction.get("medium")
@@ -39,6 +91,7 @@ def validate(scene, assets, refs, model, path, err, warn):
             declared = scene.get("overrides", {}).get(alias, {}).get("medium", asset.get("attributes", {}).get("medium"))
             if declared in ("live_action", "anime") and declared != medium:
                 err("E012", path, f"Scene medium conflicts with style {alias}")
+    validate_music(scene,direction,path,err)
     anime = validate_fields(scene.get("anime", {}), ANIME_FIELDS, path+".anime", err)
     if anime and medium != "anime":
         err("E012", path, "Anime direction requires medium=anime")
@@ -63,10 +116,7 @@ def validate(scene, assets, refs, model, path, err, warn):
             err("E012", q, "The first shot cannot transition from another shot in this scene")
         movement = shot.get("movement", "")
         if isinstance(movement, str):
-            if re.search(r"\b(?:locked|static|fixed)\b", movement, re.I) and re.search(r"\b(?:pan|tilt|dolly|zoom|track|push|pull|orbit)\w*\b", movement, re.I):
-                err("E012", q, "Static camera conflicts with moving camera")
-            elif len(re.findall(r"\b(?:pan|tilt|dolly|zoom|track|push|pull|orbit)\w*\b", movement, re.I)) > 1:
-                warn("W008", q, "Multiple camera motions; prefer one primary motion per shot")
+            camera_issues(movement,q,err,warn)
         if shot.get("end_ms", 0) and isinstance(shot.get("end_ms"), int) and isinstance(shot.get("start_ms"), int) and shot["end_ms"]-shot["start_ms"] < 1000:
             warn("W008", q, "Sub-second shot; verify pacing in rendered footage")
         for k, beat in enumerate(shot.get("beats", [])):

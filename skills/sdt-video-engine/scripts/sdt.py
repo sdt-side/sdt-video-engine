@@ -2,7 +2,8 @@
 """Offline SDT prompt compiler. Standard library only."""
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
 import storyboard
-VERSION="0.5.1"
+from image_reference import image_kind
+VERSION="0.5.2"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
 ROLES=set(storyboard.ROLES)
@@ -159,11 +160,13 @@ def inspect(root,episode,model):
             if ref["role"]=="identity" and a.get("type")!="character": err("E009",p,"Identity reference must belong to character")
             try:
                 file=contained(root,pathlib.Path(ref["file"]))
-                if sha(file)!=ref.get("sha256"): raise ValueError("Hash mismatch")
+                data=file.read_bytes()
+                if hashlib.sha256(data).hexdigest()!=ref.get("sha256"): raise ValueError("Hash mismatch")
+                if not image_kind(data): raise ValueError("Unsupported or malformed image container; use PNG, JPEG, GIF or WebP")
             except (OSError,ValueError,KeyError) as e: err("E009",p,f"Reference file invalid: {rid}: {e}"); continue
             refs.append(dict(ref,asset=alias,asset_version=s["assets"][alias]))
         if not refs: warn("W001",p,"No image references; visual identity not verified.")
-        else: warn("W005",p,"Image integrity checked; visual content not verified.")
+        else: warn("W005",p,"Image container and integrity checked; pixels and visual content not verified.")
         if model=="higgsfield" and len([r for r in refs if r["role"] not in ("start_frame","end_frame")])>10: err("E007",p,"More than 10 reference images")
         if model=="higgsfield" and any(r["role"] in ("start_frame","end_frame") for r in refs): warn("W007",p,"Verify start/end frame compatibility in actual provider.")
         shots=s.get("shots",[]); mode=s.get("cut_mode")
