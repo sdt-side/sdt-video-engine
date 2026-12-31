@@ -4,7 +4,7 @@
 
 SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.5.0 · MIT license** | [日本語](README.ja.md)
+**Preview v0.5.1 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -89,7 +89,12 @@ python3 skills/sdt-video-engine/scripts/test_sdt.py
 
 Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common renderer, anime direction, reference mapping, timing, conflicts and model limits. The optional Higgsfield profile checks a subset of documented numeric limits; it does not connect to Higgsfield or submit jobs.
 
+## Stability update (v0.5.1)
+Unknown storyboard modes and malformed audio now fail both check and compile. Mapping keys are canonicalized without reordering arrays, and run keys cover the complete output and validation record. All scenes are preflighted before any run is written.
+
 ## Privacy and limits
+
+This public edition contains only generic engine code, documentation and fictional demos. Keep private production rules, project-specific assets and storage defaults in a separate private workspace or personal skill; never synchronize that private content back to this repository.
 
 - Do not commit user projects, image/audio/video references, API tokens, or paid-generation logs to a public repository.
 - Prefer project-local references, preserve file hashes, and check user authorization for external uploads. No API keys are bundled.

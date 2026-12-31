@@ -2,13 +2,18 @@
 """Offline SDT prompt compiler. Standard library only."""
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
 import storyboard
-VERSION="0.5.0"
+VERSION="0.5.1"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
 ROLES=set(storyboard.ROLES)
 TYPES=set("character costume style location prop storyboard script".split())
 SAFE=re.compile(r"^[a-zA-Z0-9_-]+$")
 def dump(x): return json.dumps(x,ensure_ascii=False,sort_keys=True,indent=2)
+def canonical(x):
+    """Sort mapping keys recursively; list order remains meaningful."""
+    if isinstance(x,dict): return {k:canonical(x[k]) for k in sorted(x)}
+    if isinstance(x,list): return [canonical(v) for v in x]
+    return x
 def read(p): return json.loads(p.read_text(encoding="utf-8"))
 def write(p,x): p.write_text(dump(x)+"\n",encoding="utf-8")
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -99,8 +104,9 @@ def resolve_asset(root,aid):
     path,a=found[0]
     if path.parent!=pathlib.Path("assets") and ASSET_DIRS.get(a.get("type"))!=str(path.parent):
         raise ValueError("Asset stored in wrong type folder "+aid)
-    return a
+    return canonical(a)
 def inspect(root,episode,model):
+    episode=canonical(episode)
     issues=[]; compiled=[]
     def issue(code,sev,path,detail): issues.append(dict(code=code,severity=sev,path=path,detail=detail))
     def err(code,path,detail): issue(code,"ERROR",path,detail)
@@ -164,7 +170,10 @@ def inspect(root,episode,model):
         if mode not in ("one_take","multi_cut"): err("E003",p,"Unknown cut_mode")
         if mode=="one_take" and len(shots)!=1: err("E003",p,"One take requires exactly one shot")
         if not shots: err("E004",p,"No shots")
-        if s.get("storyboard_mode","locked")=="locked":
+        storyboard_mode=s.get("storyboard_mode","locked")
+        if storyboard_mode not in ("locked","adaptive","new"):
+            err("E003",p,"Unknown storyboard_mode; expected locked, adaptive or new")
+        if storyboard_mode=="locked":
             for a in amap.values():
                 if a["type"]!="storyboard": continue
                 at=a.get("attributes",{})
@@ -209,10 +218,13 @@ def inspect(root,episode,model):
                 if k in state and state[k]!=v: err("E006",p,f"Continuity mismatch: {k}")
                 elif k not in state: warn("W005",p,f"Incoming state unknown: {k}")
         previous=s.get("state_out",{})
+        if not isinstance(s.get("audio",{}),dict):
+            err("E010",p+".audio","Audio must be an object")
         storyboard.validate(s,amap,refs,model,p,err,warn)
         compiled.append(dict(scene=s,assets=amap,references=refs,dialogue=dialogue))
     return issues,compiled
 def prompt(pack, model="manual"):
+    pack=canonical(pack)
     s=pack["scene"]
     if model in storyboard.COMMON_MODELS or any(k in s for k in ("direction","anime")) or any("direction" in sh or any("performance" in b for b in sh.get("beats",[])) for sh in s["shots"]):
         return storyboard.render(pack,model)
@@ -253,14 +265,22 @@ def main():
         if args.cmd=="new-episode": print(new_episode(root,args.id,args.title)); return 0
         if args.cmd=="init": init(root,args.demo); print(root); return 0
         episode=read(contained(root,args.episode)); issues,packs=inspect(root,episode,args.model)
+        if any(x["severity"]=="ERROR" for x in issues):
+            print(dump(issues)); return 2
+        # Both commands preflight the same render path for every scene before
+        # creating any run directory. Content keys cover every written output.
+        prepared=[]
+        for pack in packs:
+            request=dict(compiler_version=VERSION,model=args.model,episode=episode["id"],project_uid=episode.get("project_uid"),**pack)
+            payload=dict(request=request,validation=issues,storyboard=storyboard.board(pack,args.model),prompt=prompt(pack,args.model),references=pack["references"])
+            run=contained(root,pathlib.Path("runs")/episode["id"]/pack["scene"]["id"]/key(payload)[:24])
+            prepared.append((run,payload))
         print(dump(issues))
-        if any(x["severity"]=="ERROR" for x in issues): return 2
         if args.cmd=="compile":
-            for pack in packs:
-                request=dict(compiler_version=VERSION,model=args.model,episode=episode["id"],project_uid=episode.get("project_uid"),**pack)
-                run=contained(root,pathlib.Path("runs")/episode["id"]/pack["scene"]["id"]/key(request)[:24]); run.mkdir(parents=True,exist_ok=True)
-                (run/"prompt.txt").write_text(prompt(pack,args.model),encoding="utf-8")
-                write(run/"storyboard.json",storyboard.board(pack,args.model)); write(run/"references.json",pack["references"]); write(run/"request.json",request); write(run/"validation.json",issues)
+            for run,payload in prepared:
+                run.mkdir(parents=True,exist_ok=True)
+                (run/"prompt.txt").write_text(payload["prompt"],encoding="utf-8")
+                for name in ("storyboard","references","request","validation"): write(run/(name+".json"),payload[name])
                 print(f"Compiled: {run}")
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as e:

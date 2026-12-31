@@ -10,3 +10,7 @@ deliverables/
 SDT_Workspace/
 *.zip
 .DS_Store
+
+# Keep private edition overlays out of the public engine.
+private/
+private-production.md

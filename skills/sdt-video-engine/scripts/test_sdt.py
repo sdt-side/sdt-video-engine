@@ -151,4 +151,69 @@ class StoryboardTests(unittest.TestCase):
     prompt=(paths[0].parent/"prompt.txt").read_text()
     self.assertIn("Shot 2: close-up",prompt)
     self.assertIn("Transition: hard cut",prompt)
+class StabilityTests(unittest.TestCase):
+ def setUp(self):
+    self.tmp=tempfile.TemporaryDirectory(); self.root=pathlib.Path(self.tmp.name)
+    sdt.init(self.root,True); self.path=self.root/"episodes/demo/episode.json"
+    self.e=sdt.read(self.path)
+ def tearDown(self): self.tmp.cleanup()
+ def cli(self,e,command,model="muse-video-2"):
+    import json
+    self.path.write_text(json.dumps(e,ensure_ascii=False),encoding="utf-8")
+    return subprocess.run([sys.executable,str(pathlib.Path(sdt.__file__)),command,str(self.root),"episodes/demo/episode.json","--model",model],capture_output=True,text=True)
+ def test_invalid_storyboard_modes_block(self):
+    for mode in ("lokced", "", None, 5, ["locked"]):
+        e=copy.deepcopy(self.e); scene=e["scenes"][0]
+        scene["storyboard_mode"]=mode; scene["shots"][0]["movement"]="slow pan"
+        for command in ("check","compile"):
+            with self.subTest(mode=mode,command=command):
+                p=self.cli(e,command)
+                self.assertEqual(p.returncode,2); self.assertIn("E003",p.stdout)
+    self.assertFalse(list((self.root/"runs").rglob("prompt.txt")))
+ def test_valid_storyboard_modes(self):
+    for mode in ("locked","adaptive","new"):
+        e=copy.deepcopy(self.e); e["scenes"][0]["storyboard_mode"]=mode
+        self.assertEqual(self.cli(e,"check").returncode,0)
+    e=copy.deepcopy(self.e); e["scenes"][0].pop("storyboard_mode")
+    self.assertEqual(self.cli(e,"check").returncode,0)
+    e["scenes"][0]["shots"][0]["movement"]="slow pan"
+    self.assertEqual(self.cli(e,"check").returncode,2)
+ def test_malformed_audio_blocks_both_commands(self):
+    for value in ("invalid", [], None, 42, False):
+        e=copy.deepcopy(self.e); e["scenes"][0]["audio"]=value
+        for command in ("check","compile"):
+            with self.subTest(value=value,command=command):
+                p=self.cli(e,command)
+                self.assertEqual(p.returncode,2); self.assertIn("Audio must be an object",p.stdout)
+    self.assertFalse(list((self.root/"runs").rglob("prompt.txt")))
+ def test_malformed_later_scene_leaves_no_run(self):
+    e=copy.deepcopy(self.e); scene=copy.deepcopy(e["scenes"][0])
+    scene.update(id="s02",audio="bad"); e["scenes"].append(scene)
+    self.assertEqual(self.cli(e,"compile").returncode,2)
+    self.assertEqual(list((self.root/"runs").iterdir()),[])
+ def test_mapping_order_stable_all_profiles(self):
+    def reverse(v):
+        if isinstance(v,dict): return {k:reverse(x) for k,x in reversed(list(v.items()))}
+        if isinstance(v,list): return [reverse(x) for x in v]
+        return v
+    def outputs():
+        return {str(p.relative_to(self.root)):p.read_bytes() for p in (self.root/"runs").rglob("*") if p.is_file()}
+    for model in sdt.storyboard.MODELS:
+        e=copy.deepcopy(self.e)
+        if model in sdt.storyboard.COMMON_MODELS:
+            e["scenes"][0]["direction"]={"medium":"live_action","lighting":"Soft window light"}
+        self.assertEqual(self.cli(e,"compile",model).returncode,0)
+        first=outputs()
+        self.assertEqual(self.cli(reverse(e),"compile",model).returncode,0)
+        self.assertEqual(first,outputs(),model)
+ def test_validation_change_gets_distinct_run(self):
+    e=copy.deepcopy(self.e)
+    self.assertEqual(self.cli(e,"compile").returncode,0)
+    first=list((self.root/"runs/demo/s01").glob("*/validation.json"))
+    self.assertEqual(len(first),1)
+    saved=first[0].read_bytes()
+    scene=copy.deepcopy(e["scenes"][0]); scene.update(id="s02",state_in={}); e["scenes"].append(scene)
+    self.assertEqual(self.cli(e,"compile").returncode,0)
+    self.assertEqual(len(list((self.root/"runs/demo/s01").glob("*/validation.json"))),2)
+    self.assertEqual(first[0].read_bytes(),saved)
 if __name__=="__main__": unittest.main()
