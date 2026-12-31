@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Offline SDT prompt compiler. Standard library only."""
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
-import storyboard, anime_continuity
+import storyboard
 from image_reference import image_kind
-VERSION="0.6.0"
+VERSION="0.6.1"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
 ROLES=set(storyboard.ROLES)
@@ -122,21 +122,14 @@ def inspect(root,episode,model):
     if not safe(episode.get("id")): err("E010","episode.id","Invalid ID")
     scenes=episode.get("scenes")
     if not isinstance(scenes,list) or not scenes: err("E010","scenes","Nonempty scene list required"); return issues,compiled
-    if model=="manual": warn("W007","model","Manual handoff: provider capabilities not verified.")
-    seen=set(); previous=None; episode_cursor=0
+    if model in ("manual","higgsfield"): warn("W007","model","Manual handoff: provider capabilities not verified." if model=="manual" else "Higgsfield is a legacy manual alias; Anime Studio limits are not applied to live-action.")
+    seen=set(); previous=None
     for i,s in enumerate(scenes):
         p=f"scenes[{i}]"; sid=s.get("id")
         if not safe(sid) or sid in seen: err("E010",p,"Invalid or duplicate scene ID")
         if isinstance(sid,str): seen.add(sid)
         dur=s.get("duration_ms"); valid_dur=integer(dur) and dur>0
         if not valid_dur: err("E004",p,"Positive integer duration required")
-        offset=s.get("timeline_start_ms",episode_cursor)
-        if not integer(offset) or offset<episode_cursor:
-            err("E004",p,"timeline_start_ms must be an integer at or after the previous planned scene end")
-            offset=episode_cursor
-        if valid_dur: episode_cursor=offset+dur
-        if model=="higgsfield" and (not valid_dur or not 3000<=dur<=45000): err("E007",p,"Anime Studio requires 3–45 seconds")
-        if model=="higgsfield" and s.get("resolution","1080p") not in ("480p","1080p"): err("E007",p,"Unsupported resolution")
         if not isinstance(s.get("aspect_ratio"),str) or not re.fullmatch(r"[1-9][0-9]*:[1-9][0-9]*",s["aspect_ratio"]): err("E010",p,"Aspect ratio required")
         amap={}
         for alias,aid in s.get("assets",{}).items():
@@ -161,7 +154,8 @@ def inspect(root,episode,model):
             candidates=[x for x in a.get("references",[]) if x.get("id")==rid]
             if len(candidates)!=1: err("E009",p,f"Unknown/ambiguous reference {alias}/{rid}"); continue
             ref=candidates[0]
-            if ref.get("role") not in ROLES: err("E009",p,"Unknown reference role"); continue
+            if ref.get("role") not in ROLES:
+                err("E009",p,"Design-sheet references belong to SDT Anime Engine" if ref.get("role") in storyboard.RETIRED_ROLES else "Unknown reference role"); continue
             if ref["role"]=="identity" and a.get("type")!="character": err("E009",p,"Identity reference must belong to character")
             try:
                 file=contained(root,pathlib.Path(ref["file"]))
@@ -172,8 +166,6 @@ def inspect(root,episode,model):
             refs.append(dict(ref,asset=alias,asset_version=s["assets"][alias]))
         if not refs: warn("W001",p,"No image references; visual identity not verified.")
         else: warn("W005",p,"Image container and integrity checked; pixels and visual content not verified.")
-        if model=="higgsfield" and len([r for r in refs if r["role"] not in ("start_frame","end_frame")])>10: err("E007",p,"More than 10 reference images")
-        if model=="higgsfield" and any(r["role"] in ("start_frame","end_frame") for r in refs): warn("W007",p,"Verify start/end frame compatibility in actual provider.")
         shots=s.get("shots",[]); mode=s.get("cut_mode")
         if mode not in ("one_take","multi_cut"): err("E003",p,"Unknown cut_mode")
         if mode=="one_take" and len(shots)!=1: err("E003",p,"One take requires exactly one shot")
@@ -235,50 +227,19 @@ def inspect(root,episode,model):
         if not isinstance(s.get("audio",{}),dict):
             err("E010",p+".audio","Audio must be an object")
         storyboard.validate(s,amap,refs,model,p,err,warn)
-        # Planning-only anime context. Include registered design sheets even if
-        # not selected for upload, so re-labeling identical bytes cannot open a clip.
-        design_hashes={r.get("sha256") for a in amap.values() for r in a.get("references",[]) if r.get("role") in anime_continuity.SHEET_ROLES}
-        context=anime_continuity.resolve(s,amap,refs,offset,p,err,warn,design_hashes)
-        pack=dict(scene=s,assets=amap,references=refs,dialogue=dialogue)
-        if context is not None: pack["anime_continuity"]=context
-        compiled.append(pack)
-    # Across anime clips, reuse the same fixed stage text for the same
-    # location revision, even if entered just once in scene direction.
-    fixed={}; sheet_hashes=set()
-    for pack in compiled:
-        for asset in pack["assets"].values():
-            sheet_hashes.update(r.get("sha256") for r in asset.get("references",[]) if r.get("role") in anime_continuity.SHEET_ROLES)
-    for i,pack in enumerate(compiled):
-        ctx=pack.get("anime_continuity")
-        if ctx is None: continue
-        locations=[pack["scene"]["assets"][k] for k,a in pack["assets"].items() if a["type"]=="location"]
-        layout=ctx["stage_layout"]
-        if len(locations)==1 and layout:
-            aid=locations[0]
-            if aid in fixed and fixed[aid]["text"]!=layout["text"]:
-                err("E002",f"scenes[{i}]","Conflicting stage layout for the same location revision")
-            else: fixed[aid]={"asset_version":aid,"text":layout["text"]}
-    for i,pack in enumerate(compiled):
-        ctx=pack.get("anime_continuity")
-        if ctx is None: continue
-        locations=[pack["scene"]["assets"][k] for k,a in pack["assets"].items() if a["type"]=="location"]
-        if len(locations)==1 and locations[0] in fixed:
-            ctx["stage_layout"]=fixed[locations[0]]
-        own={r.get("sha256") for a in pack["assets"].values() for r in a.get("references",[]) if r.get("role") in anime_continuity.SHEET_ROLES}
-        if any(r["role"]=="start_frame" and r["sha256"] in sheet_hashes-own for r in pack["references"]):
-            err("E009",f"scenes[{i}]","A model/cast sheet registered in another episode scene cannot open this clip")
+        compiled.append(dict(scene=s,assets=amap,references=refs,dialogue=dialogue))
     return issues,compiled
 def prompt(pack, model="manual"):
     pack=canonical(pack)
     s=pack["scene"]
-    if model in storyboard.COMMON_MODELS or any(k in s for k in ("direction","anime")) or any("direction" in sh or any("performance" in b for b in sh.get("beats",[])) for sh in s["shots"]):
+    if model in storyboard.COMMON_MODELS or "direction" in s or any("direction" in sh or any("performance" in b for b in sh.get("beats",[])) for sh in s["shots"]):
         return storyboard.render(pack,model)
     s=pack["scene"]; a=pack["assets"]; d=pack["dialogue"]; refs=pack["references"]
     lines=[f"FORMAT: {s['aspect_ratio']}, {s['duration_ms']/1000:g} seconds. "+("One uninterrupted shot; no cuts." if s["cut_mode"]=="one_take" else "Follow the stated cuts."),"ASSET BINDINGS:"]
     for alias,obj in a.items():
-        attrs=anime_continuity.prompt_attributes(obj,s.get("overrides",{}).get(alias,{}))
+        attrs=storyboard.prompt_attributes(obj,s.get("overrides",{}).get(alias,{}))
         lines.append(f"{alias} ({obj['type']}, {obj['id']}@{obj['revision']}): "+json.dumps(attrs,ensure_ascii=False,sort_keys=True))
-        if anime_continuity.prompt_locks(obj): lines.append("Preserve "+alias+" properties: "+", ".join(anime_continuity.prompt_locks(obj))+".")
+        if storyboard.prompt_locks(obj): lines.append("Preserve "+alias+" properties: "+", ".join(storyboard.prompt_locks(obj))+".")
     if refs:
         lines.append("REFERENCE BINDINGS:")
         for i,r in enumerate(refs,1): lines.append(f"Image {i}: {r['asset']} — {r['role']} only.")
@@ -320,9 +281,6 @@ def main():
         for pack in packs:
             request=dict(compiler_version=VERSION,model=args.model,episode=episode["id"],project_uid=episode.get("project_uid"),**pack)
             payload=dict(request=request,validation=issues,storyboard=storyboard.board(pack,args.model),prompt=prompt(pack,args.model),references=pack["references"])
-            if "anime_continuity" in pack:
-                payload["dialogue_guide"]=anime_continuity.dialogue_guide(pack)
-                payload["dialogue_guide_md"]=anime_continuity.markdown(payload["dialogue_guide"])
             run=contained(root,pathlib.Path("runs")/episode["id"]/pack["scene"]["id"]/key(payload)[:24])
             prepared.append((run,payload))
         print(dump(issues))
@@ -331,9 +289,6 @@ def main():
                 run.mkdir(parents=True,exist_ok=True)
                 (run/"prompt.txt").write_text(payload["prompt"],encoding="utf-8")
                 for name in ("storyboard","references","request","validation"): write(run/(name+".json"),payload[name])
-                if "dialogue_guide" in payload:
-                    write(run/"dialogue_guide.json",payload["dialogue_guide"])
-                    (run/"dialogue_guide.md").write_text(payload["dialogue_guide_md"],encoding="utf-8")
                 print(f"Compiled: {run}")
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as e:

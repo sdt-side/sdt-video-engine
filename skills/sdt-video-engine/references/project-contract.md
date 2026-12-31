@@ -11,11 +11,9 @@ JSON; paths relative to project root; exact IDs as id@revision. Time in integer 
 - Output run directory is content-addressed by the complete rendered output and validation record (including model, compiler version, scene, resolved assets and exact reference hashes). Mapping key order is normalized; array order is preserved. Both check and compile preflight all scenes before creating outputs. Audio must be an object if supplied. Request records are not provider API payloads.
 
 ## Optional v0.5 extension
-See [shared direction and storyboard contract](storyboard-engine.md) for scene, shot and beat direction fields, anime motion/art style, storyboard and motion image roles, validation and output. Legacy scene JSON remains supported.
+See [shared direction and storyboard contract](storyboard-engine.md) for scene, shot and beat direction fields, storyboard and motion image roles, validation and output. Legacy scene JSON remains supported.
 
 ## v0.5.3 shot and action checks
 A `one_take` scene requires exactly one shot; `multi_cut` requires at least two. An absent, null, or blank beat action emits warning W009 (dialogue-only, performance-only, or intentional stillness may be valid); a non-string action other than null is an error. Keep explicit stillness as a normal action string. Empty beat lists remain permitted for scenery or establishing shots. Compilation does not invent missing movement or alter dialogue.
 
-## v0.6.0 optional anime extension
-
-See [anime continuity](anime-continuity.md) for versioned cast performance, stage layout, reference roles and planned dialogue clocks. These fields are not required for existing projects.
+Anime-specific scenes and design assets must use the independent Anime Engine contract. Do not alter the original source automatically.

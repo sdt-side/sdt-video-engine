@@ -1,5 +1,4 @@
 """Shared, offline direction layer. No generation or provider API calls."""
-import anime_continuity
 import json
 import re
 
@@ -13,13 +12,24 @@ ROLES = {
     "end_frame": "closing frame", "continuity_frame": "continuity reference only, not necessarily the opening frame",
     "storyboard": "shot order and staging only, not the character design or a final composite",
     "motion": "pose and implied movement only, not identity or visual style",
-    "model_sheet": "character design reference only, never the opening frame",
-    "cast_sheet": "cast design reference only, never the opening frame",
 }
-SCENE_FIELDS = {"medium", "intent", "environment", "lighting", "visual_style", "continuity", "constraints", "timing", "stage_layout"}
+SCENE_FIELDS = {"medium", "intent", "environment", "lighting", "visual_style", "continuity", "constraints", "timing"}
 SHOT_FIELDS = {"composition", "blocking", "focus", "lighting", "transition", "sound"}
 BEAT_FIELDS = {"expression", "gaze", "pose", "delivery"}
-ANIME_FIELDS = {"art_style", "motion_style", "linework", "shading", "compositing", "effects"}
+# Compatibility boundary only: the independent Anime Engine owns these fields.
+RETIRED_ROLES = {"model_sheet", "cast_sheet", "model_front", "model_profile", "model_back", "model_three_quarter", "expression_sheet", "mouth_sheet", "palette_sheet"}
+
+def _legacy_fields(asset):
+    # v0.6.0 kept these out of live-action prompts. Preserve that behavior
+    # for existing mixed asset libraries instead of leaking stale metadata.
+    return {"performance"} if asset["type"]=="character" else {"stage_layout"} if asset["type"]=="location" else set()
+
+def prompt_attributes(asset,patch):
+    attrs=dict(asset.get("attributes",{}),**patch)
+    return {k:v for k,v in attrs.items() if k not in _legacy_fields(asset)}
+
+def prompt_locks(asset):
+    return [k for k in asset.get("lock_paths",[]) if k not in _legacy_fields(asset)]
 
 def validate_fields(obj, allowed, path, err):
     if not isinstance(obj, dict):
@@ -85,21 +95,23 @@ def validate_music(scene, direction, path, err):
 def validate(scene, assets, refs, model, path, err, warn):
     direction = validate_fields(scene.get("direction", {}), SCENE_FIELDS, path+".direction", err)
     medium = direction.get("medium")
-    if medium is not None and medium not in ("live_action", "anime"):
-        err("E012", path, "medium must be live_action or anime")
+    if medium == "anime" or ("anime" in scene and scene["anime"] != {}):
+        err("E012", path, "Animation projects belong to SDT Anime Engine; migrate a copy of the source plan, not the compiled run")
+    elif medium not in (None,"live_action"):
+        err("E012", path, "medium must be live_action")
+    if "timeline_start_ms" in scene or "stage_layout" in direction:
+        err("E012", path, "Anime continuity extension moved to SDT Anime Engine")
     if direction.get("timing") not in (None, "ordered", "timed"):
         err("E012", path, "timing must be ordered or timed")
     for alias, asset in assets.items():
-        if medium and asset["type"] == "style":
-            declared = scene.get("overrides", {}).get(alias, {}).get("medium", asset.get("attributes", {}).get("medium"))
-            if declared in ("live_action", "anime") and declared != medium:
-                err("E012", path, f"Scene medium conflicts with style {alias}")
+        attrs=asset.get("attributes",{})
+        patch=scene.get("overrides",{}).get(alias,{})
+        declared=patch.get("medium",attrs.get("medium"))
+        if declared == "anime" or "anime_design" in attrs or "anime_design" in patch:
+            err("E012", path, f"Anime asset {alias} belongs to SDT Anime Engine")
+        if _legacy_fields(asset) & (set(attrs)|set(patch)):
+            warn("W010",path,f"Unused former anime continuity metadata on {alias}; excluded from live-action prompts")
     validate_music(scene,direction,path,err)
-    anime = validate_fields(scene.get("anime", {}), ANIME_FIELDS, path+".anime", err)
-    if anime and medium != "anime":
-        err("E012", path, "Anime direction requires medium=anime")
-    if medium == "anime" and not anime.get("motion_style"):
-        warn("W008", path, "Specify animation motion style separately from visual style")
     for role in ("start_frame", "end_frame"):
         if sum(r["role"] == role for r in refs) > 1:
             err("E009", path, f"Multiple {role} references")
@@ -150,15 +162,12 @@ def tag(model, index):
 def board(pack, model):
     """Editable planning record; exact times remain even with ordered prompt output."""
     s = pack["scene"]
-    result={"scene_id": s["id"], "duration_ms": s["duration_ms"], "aspect_ratio": s["aspect_ratio"],
-            "cut_mode": s["cut_mode"], "direction": s.get("direction", {}), "anime": s.get("anime", {}),
+    return {"scene_id": s["id"], "duration_ms": s["duration_ms"], "aspect_ratio": s["aspect_ratio"],
+            "cut_mode": s["cut_mode"], "direction": s.get("direction", {}),
             "state_in": s.get("state_in", {}), "state_out": s.get("state_out", {}),
             "references": [dict(r, label=tag(model, i), purpose=ROLES[r["role"]]) for i, r in enumerate(pack["references"], 1)],
             "shots": s["shots"], "dialogue": s.get("dialogue", []), "audio": s.get("audio", {})}
 
-    if "anime_continuity" in pack:
-        result["anime_continuity"]=pack["anime_continuity"]
-    return result
 
 def value(v):
     return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, sort_keys=True)
@@ -170,32 +179,23 @@ def render(pack, model):
     s, assets, dialogue = pack["scene"], pack["assets"], pack["dialogue"]
     b = board(pack, model)
     direction = b["direction"]
-    medium = {"anime": "anime", "live_action": "live-action"}.get(direction.get("medium"), "video")
+    medium = "live-action" if direction.get("medium") == "live_action" else "video"
     lines = [f"Create a {s['duration_ms']/1000:g}-second {medium} scene in {s['aspect_ratio']} format.",
              "One continuous shot, no cuts." if s["cut_mode"] == "one_take" else "Follow the shot order and transitions."]
     lines += details(direction, ("intent", "environment", "lighting", "visual_style"))
-    context=pack.get("anime_continuity",{})
-    if context.get("cast"):
-        lines.append("Canonical cast performance:")
-        for alias,record in context["cast"].items():
-            lines.append(alias+": "+"; ".join(k.replace("_"," ")+": "+record["performance"][k] for k in anime_continuity.PERFORMANCE_FIELDS if k in record["performance"]))
-    if context.get("stage_layout"):
-        lines.append("Stage layout: "+context["stage_layout"]["text"])
     for alias, obj in assets.items():
         if obj["type"] in ("storyboard", "script"):
             continue
-        attrs = anime_continuity.prompt_attributes(obj,s.get("overrides", {}).get(alias, {}))
+        attrs = prompt_attributes(obj,s.get("overrides", {}).get(alias, {}))
         if attrs:
             lines.append(f"{alias} ({obj['type']}): " + "; ".join(f"{k}: {value(v)}" for k,v in sorted(attrs.items())) + ".")
-        if anime_continuity.prompt_locks(obj):
-            lines.append(f"Preserve {alias}'s " + ", ".join(anime_continuity.prompt_locks(obj)) + ".")
+        if prompt_locks(obj):
+            lines.append(f"Preserve {alias}'s " + ", ".join(prompt_locks(obj)) + ".")
     if b["references"]:
         lines.append("References:")
         for r in b["references"]:
             lines.append(f"Use {r['label']} for {r['asset']}: {r['purpose']}.")
         lines.append("Keep identities distinct; style and composition references do not define identity.")
-    if b["anime"]:
-        lines += details(b["anime"], ("art_style", "motion_style", "linework", "shading", "compositing", "effects"))
     if b["state_in"]:
         lines.append("Start state: " + "; ".join(f"{k}: {value(v)}" for k,v in b["state_in"].items()) + ".")
     timed = direction.get("timing", "timed" if model == "muse-video-2" else "ordered") == "timed"

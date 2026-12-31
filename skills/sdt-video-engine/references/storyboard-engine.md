@@ -3,8 +3,7 @@
 The agent authors a proposed scene plan from the source script; the offline compiler validates and exports it. No automatic LLM calls, image generation, or model submission. Preserve approved dialogue and locks. Use a one-take when the scene needs no cut; use cuts only when motivated by story, viewpoint or rhythm. For short clips prefer fewer, clear actions. No fixed shot count is required.
 
 Optional additions to existing scene JSON (all values are nonempty strings):
-- `direction`: `medium` (`live_action` or `anime`), `intent` (observable dramatic purpose), `environment`, `lighting`, `visual_style`, `continuity`, `constraints`, `timing` (`ordered` or `timed`).
-- `anime`: `art_style`, `motion_style`, `linework`, `shading`, `compositing`, `effects`. Requires anime medium. Describe visual design separately from motion (held poses, limited animation, animation timing, background parallax); physical FPS is not guaranteed.
+- `direction`: `medium` (`live_action` or omitted for legacy), `intent` (observable dramatic purpose), `environment`, `lighting`, `visual_style`, `continuity`, `constraints`, `timing` (`ordered` or `timed`).
 - Each shot's `direction`: `composition`, `blocking` (screen positions, eyelines), `focus`, `lighting`, `transition` (from previous shot in scene), `sound`. First shot or one-take cannot specify a transition other than continuous.
 - Each beat's `performance`: `pose`, `gaze`, `expression`, `delivery`. Keep the existing actor/action/dialogue ID and exact original-language dialogue.
 - Reference role `storyboard` binds a registered image to shot order/staging only; `motion` binds an image to pose/implied movement only. The image itself is not generated and is not a finished page or opening frame. Existing image roles and exact hashes remain intact. Order remains upload order.
@@ -14,16 +13,11 @@ Example additions (merge into existing validated scene; do not replace required 
 ```json
 {
   "direction": {
-    "medium": "anime",
+    "medium": "live_action",
     "environment": "Commuter train, seats beside the window",
     "lighting": "Late afternoon light from screen left",
     "timing": "ordered",
     "constraints": "No subtitles or added text"
-  },
-  "anime": {
-    "art_style": "Hand-drawn cel animation, clean contour lines",
-    "motion_style": "Held poses with subtle blinking and hair movement",
-    "compositing": "Layered scrolling background"
   }
 }
 ```
@@ -37,6 +31,5 @@ Camera movement is checked by sequential phases (e.g. "locked at first, then slo
 Explicit scene constraints prohibiting music or background music conflict with enabled music settings in `audio.music`, `audio.bgm`, `audio.background_music`, or `audio.score`. No BGM is compatible with explicit diegetic-only music; no music is not. Dialogue, ambience and effects remain independent. This is conservative phrase screening, not general semantic understanding.
 References use PNG, JPEG, GIF or WebP content checks in addition to SHA-256, without a decoder or visual comparison.
 
-## Anime-only performance & continuity (v0.6.0)
-
-See [the optional extension](anime-continuity.md) for fixed character performance, shared stage layout, design-sheet roles, and clip/episode dialogue guides. The shared renderer gates these features by explicit anime medium. Live-action retains its existing direction contract.
+## v0.6.1 separation
+Video Engine is live-action only; route anime scenes and design-sheet references to the independent SDT Anime Engine. Do not rewrite or delete source plans. Stage-layout and dual-clock dialogue extensions are owned by Anime Engine. Existing clip-local beat timing, state_in/out, storyboard references and general performance remain here. Old anime-only asset metadata is excluded from prompts with a warning. The historical empty anime object is tolerated on input but omitted in the storyboard output. Higgsfield is a legacy manual alias, not a live-action capability profile.

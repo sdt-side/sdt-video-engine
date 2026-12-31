@@ -1,8 +1,8 @@
 # SDT Video Engine
 
-マルチモーダルAIエージェント向けの映像制作ワークフローとプロンプトコンパイラです。キャラクター、画風、場所、絵コンテ、台本を独立して管理し、シーンに合わせて再利用します。
+マルチモーダルAIエージェント向けの実写映像制作ワークフローとプロンプトコンパイラです。キャラクター、画風、場所、絵コンテ、台本を独立して管理し、シーンに合わせて再利用します。
 
-**試験公開 v0.6.0 / MIT**
+**試験公開 v0.6.1 / MIT**
 
 ## 動作環境
 - Python 3.10以上（標準ライブラリのみ）。
@@ -30,29 +30,21 @@ npx skills add sdt-side/sdt-video-engine --skill sdt-video-engine
 
 ## Storyboard Engine（v0.5）
 
-脚本・ショット・参照素材を共通演出データにまとめ、実写とアニメの両方に対応します。ショット単位の構図、人物配置、演技、視線、音響、アニメの画風と動き方を個別に指定できます。
+脚本・ショット・参照素材を共通演出データにまとめ、実写演出に対応します。ショット単位の構図、人物配置、演技、視線、音響を個別に指定できます。
 
 - `--model seedance-2.0` / `--model seedance-2.5`：順序中心のプロンプト
 - `--model muse-video-2`：時間指定付きプロンプト
-- `--model manual` / `--model higgsfield`：従来互換
+- `--model manual` / `--model higgsfield`：手動出力（Higgsfieldは旧CLI互換名）
 - `storyboard.json`：ミリ秒単位の編集可能な演出設計データ
 - [演出データ仕様](skills/sdt-video-engine/references/storyboard-engine.md)・[モデル別仕様と参照資料](skills/sdt-video-engine/references/adapters.md)
 
-既存作品の移行は不要です。実際の絵コンテ画像生成や動画生成API接続は含みません。
+既存の実写作品の移行は不要です。実際の絵コンテ画像生成や動画生成API接続は含みません。
 
-## v0.6.0 — Performance & Continuity Update
+## v0.6.1 — Architecture Separation Update
 
-共有Storyboard層のアニメ専用・任意拡張です。
+Video Engineを実写専用に整理しました。作画・恒常的な声と演技・舞台固定・モデル／キャストシート・台詞の二重時計・アニメ検品は独立したSDT Anime Engine v0.3.0が担当します。重複実装は削除し、共通のショット、演技、参照、矛盾検査、Seedance／Muse手動出力は維持しました。
 
-- キャラの恒常的な声域・話法・演技を正典に保持し、ビート単位の演技と分離。
-- 同じ舞台リビジョンの固定配置文を全クリップへ原文のまま展開。矛盾はエラー。
-- モデル／キャストシートはデザイン参照専用。同一の登録画像を開始フレームに指定することを防止。画像内容は目視確認が必要。
-- 台詞ガイドJSON／Markdownにクリップ内時刻と計画上の全編時刻を併記。実際の編集・発声時刻ではありません。
-- 映像のみ→音のみ→字幕→マスターの手動レビュー手順。自動QCは変更しません。
-
-[アニメ継続性仕様（英語）](skills/sdt-video-engine/references/anime-continuity.md)・[検品手順（英語）](skills/sdt-video-engine/references/post-production-review.md)
-
-実写と既存入力の互換性を維持。生成サービス接続、音声生成、Klingアダプターなし。別エンジンの本体を統合しません。
+旧アニメ入力は明示的にエラーにし、出力を作成せずAnime Engineへ案内します。旧ファイル・既存生成結果は削除しません。Anime Engineのフレーム仕様に合わせた移行は、原本を保持したコピーで別途行います。旧アニメ専用資産の演技・舞台メタデータは実写プロンプトに混入させず警告します。storyboard.jsonの空のanime項目は廃止しました。Higgsfieldは手動出力の互換名のみ残し、Anime Studio固有の数値制限は適用しません。動画生成サービス接続は行いません。
 
 ## 安定性アップデート（v0.5.1）
 不正な絵コンテモードと音響データを拒否します。JSONの項目順を正規化し、配列の順番は維持します。全シーンを事前検査してから出力します。

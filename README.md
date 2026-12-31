@@ -2,9 +2,9 @@
 
 **Open, agent-driven video pre-production and prompt compilation.**
 
-SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware video prompts. It is a production workflow layer, not a neural video generator.
+SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware live-action video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.6.0 · MIT license** | [日本語](README.ja.md)
+**Preview v0.6.1 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -17,7 +17,7 @@ Versioned assets + script + storyboard + shared direction
         ↓
 Static validation → reference inspection (agent)
         ↓
-Prompt compiler → provider adapter → manual or authorized external generation
+Prompt compiler → profile adapter → manual handoff
         ↓
 Human / agent review
 ```
@@ -28,7 +28,7 @@ Engine code stays separate from project files. Explicit project IDs and UUIDs, t
 
 - Python 3.10 or later; CLI uses only the standard library.
 - Optional: an agent host with multimodal image understanding, filesystem/tool execution and the ability to load the skill or read its instructions. Video input is useful for reviewing results.
-- A connected video generation provider is optional. The engine produces prompts and request records even with no API keys.
+- No connected video service or API key is required. The engine outputs prompts and request records only.
 - No specific LLM is required. Codex/ChatGPT, Claude Code or another capable agent are potential hosts if they expose the required capabilities; integrations have not been individually certified.
 
 ## Install as an agent skill
@@ -66,7 +66,7 @@ python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/
 python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model muse-video-2
 ```
 
-Optional scene direction, shot staging, actor performance, anime art/motion style, storyboard image references, and camera/transition contradiction checks extend the existing format without migrating old projects. Exact timing stays in the plan; Seedance defaults to ordered shots and Muse to time codes, with a per-scene override. See the [direction contract](skills/sdt-video-engine/references/storyboard-engine.md) and [source-backed adapters](skills/sdt-video-engine/references/adapters.md). The output is a manual handoff, not a rendered storyboard image or a submitted video job.
+Optional scene direction, shot staging, actor performance, storyboard image references, and camera/transition contradiction checks extend the existing format without migrating old projects. Exact timing stays in the plan; Seedance defaults to ordered shots and Muse to time codes, with a per-scene override. See the [direction contract](skills/sdt-video-engine/references/storyboard-engine.md) and [source-backed adapters](skills/sdt-video-engine/references/adapters.md). The output is a manual handoff, not a rendered storyboard image or a submitted video job.
 
 ## Agent responsibilities
 
@@ -77,7 +77,7 @@ Optional scene direction, shot staging, actor performance, anime art/motion styl
 | Script / Storyboard | Keep exact dialogue, timed beats, camera constraints |
 | Continuity | Detect explicit contradictions; inspect images with available visual model |
 | Compiler | Convert resolved plan to ordered prompt and reference map + editable storyboard |
-| Generation / Review | Submit only after capability and cost checks; inspect actual output |
+| Generation / Review | Manual handoff; inspect user-provided output |
 
 These roles are sequential guidance for a single agent by default, not a required multi-agent service.
 
@@ -87,21 +87,13 @@ These roles are sequential guidance for a single agent by default, not a require
 python3 skills/sdt-video-engine/scripts/test_sdt.py
 ```
 
-Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common renderer, anime direction, reference mapping, timing, conflicts and model limits. The optional Higgsfield profile checks a subset of documented numeric limits; it does not connect to Higgsfield or submit jobs.
+Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common live-action renderer, reference mapping, timing, conflict screening, model limits and the separation boundary. The old Higgsfield CLI flag is retained as a manual alias; no provider is contacted.
 
-## v0.6.0 — Performance & Continuity Update
+## v0.6.1 — Architecture Separation Update
 
-Anime-only optional extension to the shared Storyboard Engine:
+Video Engine is the live-action/offline compiler. The independent SDT Anime Engine v0.3.0 owns animation design, canonical voice/acting, stage-layout continuity, model/cast sheets, planned dual-clock dialogue guides and anime review procedures. The Video Engine no longer implements those extensions. Shared shot/staging/beat performance, ordinary reference roles, continuity checks and offline Seedance/Muse profiles remain.
 
-- Versioned character voice register, speech style and acting notes, separate from beat delivery.
-- Verbatim stage layout across clips sharing a location revision; conflicting layouts are rejected.
-- Model/cast sheets are design references, never opening frames. Static checks detect identical registered image bytes; visual inspection is still required.
-- `dialogue_guide.json` and `dialogue_guide.md` carry clip-local and planned episode clocks for casting/ADR.
-- Manual picture-only → sound-only → captions → master review procedure. No automated QC change.
-
-[Anime continuity contract](skills/sdt-video-engine/references/anime-continuity.md) · [Post-production review](skills/sdt-video-engine/references/post-production-review.md)
-
-Live-action and legacy inputs remain supported. No provider connection, synthesis, or Kling adapter is introduced. The standalone engines are not merged into this repository.
+Legacy anime scene inputs fail validation with an explicit routing message rather than being silently rendered as live action. Source files and existing compiled runs are not migrated or deleted; create an approved copy for Anime Engine and validate against its own frame-based contract. Old anime-only asset performance/layout metadata is omitted from live-action prompts with a warning. The former empty anime field is no longer exported in storyboard.json. Higgsfield remains a manual CLI alias but Anime Studio-specific numeric limits are removed; verify actual live-action capabilities independently. No model connection or provider submission.
 
 ## Stability update (v0.5.1)
 Unknown storyboard modes and malformed audio now fail both check and compile. Mapping keys are canonicalized without reordering arrays, and run keys cover the complete output and validation record. All scenes are preflighted before any run is written.
