@@ -12,3 +12,6 @@ JSON; paths relative to project root; exact IDs as id@revision. Time in integer 
 
 ## Optional v0.5 extension
 See [shared direction and storyboard contract](storyboard-engine.md) for scene, shot and beat direction fields, anime motion/art style, storyboard and motion image roles, validation and output. Legacy scene JSON remains supported.
+
+## v0.5.3 shot and action checks
+A `one_take` scene requires exactly one shot; `multi_cut` requires at least two. An absent, null, or blank beat action emits warning W009 (dialogue-only, performance-only, or intentional stillness may be valid); a non-string action other than null is an error. Keep explicit stillness as a normal action string. Empty beat lists remain permitted for scenery or establishing shots. Compilation does not invent missing movement or alter dialogue.

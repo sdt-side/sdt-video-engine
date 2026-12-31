@@ -3,7 +3,7 @@
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
 import storyboard
 from image_reference import image_kind
-VERSION="0.5.2"
+VERSION="0.5.3"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
 ROLES=set(storyboard.ROLES)
@@ -172,6 +172,7 @@ def inspect(root,episode,model):
         shots=s.get("shots",[]); mode=s.get("cut_mode")
         if mode not in ("one_take","multi_cut"): err("E003",p,"Unknown cut_mode")
         if mode=="one_take" and len(shots)!=1: err("E003",p,"One take requires exactly one shot")
+        if mode=="multi_cut" and len(shots)<2: err("E003",p,"Multi-cut requires at least two shots")
         if not shots: err("E004",p,"No shots")
         storyboard_mode=s.get("storyboard_mode","locked")
         if storyboard_mode not in ("locked","adaptive","new"):
@@ -205,6 +206,11 @@ def inspect(root,episode,model):
                 z=f"{q}.beats[{k}]"
                 if bounds: interval(b,z,*bounds)
                 if amap.get(b.get("actor"),{}).get("type")!="character": err("E005",z,"Actor not registered")
+                action=b.get("action")
+                if action is None or (isinstance(action,str) and not action.strip()):
+                    warn("W009",z+".action","No explicit action; confirm whether dialogue-only, performance-only or stillness is intended.")
+                elif not isinstance(action,str):
+                    err("E010",z+".action","Action must be a string when supplied")
                 did=b.get("dialogue")
                 if did is not None:
                     if did not in dialogue or did in used: err("E008",z,"Unknown or repeated dialogue")
@@ -246,7 +252,9 @@ def prompt(pack, model="manual"):
     for sh in s["shots"]:
         lines.append(f"{sh['start_ms']/1000:g}–{sh['end_ms']/1000:g}s: {sh['framing']}; {sh['angle']}; camera {sh['movement']}.")
         for b in sh.get("beats",[]):
-            line=f"  {b['start_ms']/1000:g}–{b['end_ms']/1000:g}s: {b['actor']}: {b.get('action','')}"
+            line=f"  {b['start_ms']/1000:g}–{b['end_ms']/1000:g}s: {b['actor']}"
+            action=b.get("action")
+            if isinstance(action,str) and action.strip(): line+=": "+action
             if b.get("dialogue"): line+=" Dialogue (verbatim): "+d[b["dialogue"]]["text"]
             lines.append(line)
     lines.append("END STATE: "+json.dumps(s.get("state_out",{}),ensure_ascii=False))

@@ -196,7 +196,10 @@ def render(pack, model):
         lines += details(sd, ("composition", "blocking", "focus", "lighting"))
         for beat in sorted(shot.get("beats", []), key=lambda x: x["start_ms"]):
             prefix = f"{beat['start_ms']/1000:g}–{beat['end_ms']/1000:g}s: " if timed else ""
-            lines.append(prefix + f"{beat['actor']}: {beat.get('action','')}.")
+            action=beat.get("action")
+            line=prefix + beat["actor"]
+            if isinstance(action,str) and action.strip(): line+=": "+action
+            lines.append(line+".")
             lines += details(beat.get("performance", {}), ("pose", "gaze", "expression", "delivery"))
             if beat.get("dialogue"):
                 d = dialogue[beat["dialogue"]]

@@ -279,4 +279,60 @@ class MediumStabilityTests(unittest.TestCase):
             p=subprocess.run([sys.executable,str(pathlib.Path(sdt.__file__)),command,str(self.root),"episodes/demo/test.json","--model","muse-video-2"],capture_output=True,text=True)
             with self.subTest(scenario=scenario,command=command): self.assertEqual(p.returncode,2)
         self.assertEqual(list((self.root/"runs").iterdir()),[])
+class FinalStabilityTests(unittest.TestCase):
+ def setUp(self):
+    self.tmp=tempfile.TemporaryDirectory(); self.root=pathlib.Path(self.tmp.name)
+    sdt.init(self.root,True); self.path=self.root/"episodes/demo/episode.json"
+    self.e=sdt.read(self.path)
+ def tearDown(self): self.tmp.cleanup()
+ def cli(self,e,command,model):
+    sdt.write(self.path,e)
+    return subprocess.run([sys.executable,str(pathlib.Path(sdt.__file__)),command,str(self.root),"episodes/demo/episode.json","--model",model],capture_output=True,text=True)
+ def test_single_shot_multi_cut_blocks_all_profiles(self):
+    s=self.e["scenes"][0]; s.update(storyboard_mode="adaptive",cut_mode="multi_cut")
+    for model in sdt.storyboard.MODELS:
+        for command in ("check","compile"):
+            p=self.cli(self.e,command,model)
+            with self.subTest(model=model,command=command):
+                self.assertEqual(p.returncode,2); self.assertIn("Multi-cut requires at least two shots",p.stdout)
+    self.assertEqual(list((self.root/"runs").iterdir()),[])
+ def test_valid_one_take_and_multi_cut(self):
+    for model in sdt.storyboard.MODELS:
+        self.assertFalse(any(x["severity"]=="ERROR" for x in sdt.inspect(self.root,self.e,model)[0]))
+    s=self.e["scenes"][0]; s.update(storyboard_mode="adaptive",cut_mode="multi_cut")
+    first=s["shots"][0]; second=copy.deepcopy(first)
+    split=first["beats"][0]["end_ms"]
+    first.update(end_ms=split,beats=first["beats"][:1])
+    second.update(id="sh02",start_ms=split,beats=second["beats"][1:])
+    s["shots"].append(second)
+    for model in sdt.storyboard.MODELS:
+        self.assertEqual(self.cli(self.e,"compile",model).returncode,0,model)
+ def test_missing_action_warning_preserves_dialogue(self):
+    for value in ("absent",None,"","   "):
+        e=copy.deepcopy(self.e); beat=e["scenes"][0]["shots"][0]["beats"][0]
+        if value=="absent": beat.pop("action",None)
+        else: beat["action"]=value
+        original=next(d["text"] for d in e["scenes"][0]["dialogue"] if d["id"]==beat["dialogue"])
+        for model in sdt.storyboard.MODELS:
+            issues,packs=sdt.inspect(self.root,e,model)
+            with self.subTest(value=value,model=model):
+                self.assertFalse(any(x["severity"]=="ERROR" for x in issues))
+                self.assertTrue(any(x["code"]=="W009" and x["severity"]=="WARNING" for x in issues))
+                prompt=sdt.prompt(packs[0],model)
+                self.assertIn(original,prompt); self.assertNotIn(": .",prompt); self.assertNotIn(": None",prompt)
+    e=copy.deepcopy(self.e); e["scenes"][0]["shots"][0]["beats"][0].pop("action")
+    for model in sdt.storyboard.MODELS:
+        p=self.cli(e,"compile",model); self.assertEqual(p.returncode,0); self.assertIn("W009",p.stdout)
+        run=pathlib.Path(p.stdout.split("Compiled: ")[-1].strip())
+        self.assertTrue(any(x["code"]=="W009" for x in sdt.read(run/"validation.json")))
+ def test_explicit_stillness_and_invalid_action(self):
+    beat=self.e["scenes"][0]["shots"][0]["beats"][0]
+    beat["action"]="Holds still and listens"
+    self.assertFalse(any(x["code"]=="W009" for x in sdt.inspect(self.root,self.e,"manual")[0]))
+    for value in (0,False,[],{"pose":"sitting"}):
+        beat["action"]=value
+        for model in ("manual","muse-video-2"):
+            with self.subTest(value=value,model=model):
+                issues,_=sdt.inspect(self.root,self.e,model)
+                self.assertTrue(any(x["code"]=="E010" and x["severity"]=="ERROR" and x["path"].endswith(".action") for x in issues))
 if __name__=="__main__": unittest.main()

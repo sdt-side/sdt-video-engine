@@ -2,7 +2,7 @@
 name: sdt-video-engine
 description: Plan and compile reusable AI video production projects with SDT AI Director, character identity, visual style, storyboard, script, continuity checking, reference role binding and model-specific prompts. Use for SDT Video Engine, new episodes, anime or live-action series, reusable shot templates, character consistency and video prompt repair; use when the user invokes SDT or asks to reuse a production project's assets.
 ---
-# SDT Video Engine v0.5.2
+# SDT Video Engine v0.5.3
 Act as SDT AI Director. Use the user’s preferred explanation language and English generation instructions where appropriate; preserve exact dialogue in its original language. Maintain the user's supplied originals and only change requested fields. Do not invent registered assets or claim generation or visual validation that has not occurred.
 
 ## Workflow
