@@ -2,7 +2,7 @@
 
 マルチモーダルAIエージェント向けの実写映像制作ワークフローとプロンプトコンパイラです。キャラクター、画風、場所、絵コンテ、台本を独立して管理し、シーンに合わせて再利用します。
 
-**試験公開 v0.6.2 / MIT**
+**試験公開 v0.6.3 / MIT**
 
 ## 動作環境
 - Python 3.10以上（標準ライブラリのみ）。別のSDTエンジンや追加Pythonパッケージは不要です。
@@ -32,7 +32,7 @@ npx skills add sdt-side/sdt-video-engine --skill sdt-video-engine
 
 脚本・ショット・参照素材を共通演出データにまとめ、実写演出に対応します。ショット単位の構図、人物配置、演技、視線、音響を個別に指定できます。
 
-- `--model seedance-2.0` / `--model seedance-2.5`：順序中心のプロンプト
+- `--model seedance-2.5`：順序中心のプロンプト
 - `--model muse-video-2`：時間指定付きプロンプト
 - `--model manual` / `--model higgsfield`：手動出力（Higgsfieldは旧CLI互換名）
 - `storyboard.json`：ミリ秒単位の編集可能な演出設計データ
@@ -40,11 +40,15 @@ npx skills add sdt-side/sdt-video-engine --skill sdt-video-engine
 
 既存の実写作品の移行は不要です。実際の絵コンテ画像生成や動画生成API接続は含みません。
 
+## v0.6.3 — Model Profile Update
+
+モデル別プロファイルはSeedance 2.5とMuse Video 2に限定しました。Seedance 2.0は削除し、指定するとエラーになります。manualと旧互換名higgsfieldは維持します。既存の作品データ・出力は変更しません。
+
 ## v0.6.2 — Standalone Update
 
-Video Engineは単体で動作します。Storyboard Engine、5つの手動出力プロファイル、検証機能を内蔵し、Anime Engineや別のStoryboard Engineのインストールは不要です。対象外のアニメ入力はローカルで拒否し、別エンジンの自動起動・処理への引き渡しは行いません。
+Video Engineは単体で動作します。Storyboard Engine、手動出力プロファイル、検証機能を内蔵し、Anime Engineや別のStoryboard Engineのインストールは不要です。対象外のアニメ入力はローカルで拒否し、別エンジンの自動起動・処理への引き渡しは行いません。
 
-独立したディレクトリ・空のホームディレクトリ・外部Pythonパッケージ無効の条件で、全CLIコマンドと全5プロファイルを実行する回帰テストを追加しました。
+独立したディレクトリ・空のホームディレクトリ・外部Pythonパッケージ無効の条件で、全CLIコマンドと全対応プロファイルを実行する回帰テストを追加しました。
 
 バージョン確認：`python3 skills/sdt-video-engine/scripts/sdt.py --version`
 

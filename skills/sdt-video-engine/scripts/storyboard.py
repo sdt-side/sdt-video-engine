@@ -2,7 +2,7 @@
 import json
 import re
 
-MODELS = ("manual", "higgsfield", "seedance-2.0", "seedance-2.5", "muse-video-2")
+MODELS = ("manual", "higgsfield", "seedance-2.5", "muse-video-2")
 COMMON_MODELS = MODELS[2:]
 ROLES = {
     "identity": "character identity only, not the opening frame", "outfit": "clothing only",
@@ -156,11 +156,13 @@ def validate(scene, assets, refs, model, path, err, warn):
             err("E007", path, "Standard Seedance 2.5 generation is up to 30 seconds; extension is not implemented")
 
 def tag(model, index):
+    if model not in MODELS: raise ValueError(f"Unsupported model: {model}")
     # Seedance UI @ syntax differs from BytePlus API syntax. This is UI handoff.
     return f"@Image{index}" if model in COMMON_MODELS else f"Image {index}"
 
 def board(pack, model):
     """Editable planning record; exact times remain even with ordered prompt output."""
+    if model not in MODELS: raise ValueError(f"Unsupported model: {model}")
     s = pack["scene"]
     return {"scene_id": s["id"], "duration_ms": s["duration_ms"], "aspect_ratio": s["aspect_ratio"],
             "cut_mode": s["cut_mode"], "direction": s.get("direction", {}),
