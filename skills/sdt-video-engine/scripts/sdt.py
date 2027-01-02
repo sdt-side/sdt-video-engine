@@ -3,7 +3,7 @@
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
 import storyboard
 from image_reference import image_kind
-VERSION="0.6.1"
+VERSION="0.6.2"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
 ROLES=set(storyboard.ROLES)
@@ -258,7 +258,7 @@ def prompt(pack, model="manual"):
     lines.append("AUDIO: "+json.dumps(s.get("audio",{}),ensure_ascii=False))
     return "\n".join(lines)+"\n"
 def main():
-    p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="cmd",required=True)
+    p=argparse.ArgumentParser(); p.add_argument("--version",action="version",version="SDT Video Engine "+VERSION); sub=p.add_subparsers(dest="cmd",required=True)
     x=sub.add_parser("init"); x.add_argument("project",type=pathlib.Path); x.add_argument("--demo",action="store_true")
     x=sub.add_parser("new-project"); x.add_argument("workspace",type=pathlib.Path); x.add_argument("id"); x.add_argument("--title")
     x=sub.add_parser("new-episode"); x.add_argument("project",type=pathlib.Path); x.add_argument("id"); x.add_argument("--title")
