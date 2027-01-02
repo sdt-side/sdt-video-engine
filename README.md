@@ -4,7 +4,7 @@
 
 SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware live-action video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.6.2 · MIT license** | [日本語](README.ja.md)
+**Preview v0.6.3 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -61,7 +61,6 @@ The fictional, text-only robot demo has no image files and intentionally warns t
 ## Shared Storyboard Engine (v0.5)
 
 ```sh
-python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model seedance-2.0
 python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model seedance-2.5
 python3 skills/sdt-video-engine/scripts/sdt.py compile ./SDT_Workspace/projects/observatory episodes/demo/episode.json --model muse-video-2
 ```
@@ -89,11 +88,15 @@ python3 skills/sdt-video-engine/scripts/test_sdt.py
 
 Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common live-action renderer, reference mapping, timing, conflict screening, model limits and the separation boundary. The old Higgsfield CLI flag is retained as a manual alias; no provider is contacted.
 
+## v0.6.3 — Model Profile Update
+
+Supported provider-specific profiles: Seedance 2.5 and Muse Video 2. Seedance 2.0 has been removed; unsupported model selections fail instead of falling back. Manual and the legacy Higgsfield manual alias remain available. Existing projects and compiled outputs are unchanged.
+
 ## v0.6.2 — Standalone Update
 
-The Video Engine operates independently, with its own Storyboard Engine, five offline model profiles and validation. No Anime Engine or separate Storyboard Engine installation is needed. Unsupported anime inputs are rejected locally; no automatic handoff or other engine execution occurs.
+The Video Engine operates independently, with its own Storyboard Engine, offline model profiles and validation. No Anime Engine or separate Storyboard Engine installation is needed. Unsupported anime inputs are rejected locally; no automatic handoff or other engine execution occurs.
 
-The regression suite checks imports and runs every CLI command and all five profiles from an isolated directory with site-packages disabled and an empty home directory.
+The regression suite checks imports and runs every CLI command and all supported profiles from an isolated directory with site-packages disabled and an empty home directory.
 
 Check the installed version: `python3 skills/sdt-video-engine/scripts/sdt.py --version`.
 
