@@ -3,7 +3,7 @@
 import argparse, hashlib, json, pathlib, re, shutil, sys, uuid
 import storyboard
 from image_reference import image_kind
-VERSION="0.6.2"
+VERSION="0.6.3"
 ASSET_DIRS={"character":"assets/characters","costume":"assets/costumes","style":"assets/styles","location":"assets/locations","prop":"assets/props","storyboard":"templates/storyboards","script":"templates/scripts"}
 PROJECT_DIRS=tuple(ASSET_DIRS.values())+("assets/media/characters","assets/media/styles","assets/media/locations","assets/media/props","assets/media/audio","assets/media/keyframes","docs","episodes","runs","deliverables","archive")
 ROLES=set(storyboard.ROLES)
@@ -112,6 +112,8 @@ def inspect(root,episode,model):
     def issue(code,sev,path,detail): issues.append(dict(code=code,severity=sev,path=path,detail=detail))
     def err(code,path,detail): issue(code,"ERROR",path,detail)
     def warn(code,path,detail): issue(code,"WARNING",path,detail)
+    if model not in storyboard.MODELS:
+        err("E007","model",f"Unsupported model: {model}"); return issues,compiled
     def interval(b,p,lo,hi):
         a,z=b.get("start_ms"),b.get("end_ms")
         if not (integer(a) and integer(z) and lo<=a<z<=hi):
@@ -230,6 +232,7 @@ def inspect(root,episode,model):
         compiled.append(dict(scene=s,assets=amap,references=refs,dialogue=dialogue))
     return issues,compiled
 def prompt(pack, model="manual"):
+    if model not in storyboard.MODELS: raise ValueError(f"Unsupported model: {model}")
     pack=canonical(pack)
     s=pack["scene"]
     if model in storyboard.COMMON_MODELS or "direction" in s or any("direction" in sh or any("performance" in b for b in sh.get("beats",[])) for sh in s["shots"]):
