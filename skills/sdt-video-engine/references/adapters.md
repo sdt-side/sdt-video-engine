@@ -1,6 +1,6 @@
 # Model adapters
 manual: unrestricted text handoff; report that duration, resolution, references and audio are not verified against a service. No external tool calls.
-higgsfield: legacy CLI alias for manual handoff; no live-action limits verified. Anime Studio numeric constraints belong to Anime Engine.
+higgsfield: legacy CLI alias for manual handoff; no live-action limits verified. Anime Studio numeric constraints are outside this engine's scope.
 
 ## Shared generation prompt profiles (v0.5)
 All use the same direction/shot/beat renderer with physical actions, distinct reference roles, short quoted dialogue, camera and audio. The new profiles are offline generation handoffs, not API clients. Only image references are currently registered; video/audio input, edit and extend APIs are not implemented. UI labels use @Image1 etc.; on BytePlus API surfaces translate to the platform's documented reference syntax, and verify actual upload order and supported settings.
