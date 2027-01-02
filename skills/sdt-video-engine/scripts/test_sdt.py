@@ -412,4 +412,51 @@ class ArchitectureSeparationTests(unittest.TestCase):
     self.assertEqual(self.cli("seedance-2.0").returncode,2)
     self.assertEqual(list((self.root/"runs").iterdir()),[])
 
+class StandaloneTests(unittest.TestCase):
+ def test_isolated_install_all_commands_and_profiles(self):
+    import ast, json, os, shutil
+    source=pathlib.Path(sdt.__file__).resolve().parents[1]
+    local_modules={"sdt","storyboard","image_reference"}
+    with tempfile.TemporaryDirectory(prefix="sdt-standalone-") as d:
+        root=pathlib.Path(d); engine=root/"engine"; scripts=engine/"scripts"; scripts.mkdir(parents=True)
+        for mod in local_modules:
+            src=source/"scripts"/(mod+".py")
+            shutil.copy2(src,scripts/src.name)
+            # Catch accidental imports of another engine or third-party packages.
+            for node in ast.walk(ast.parse(src.read_text())):
+                if isinstance(node,ast.Import): names=[a.name.split(".")[0] for a in node.names]
+                elif isinstance(node,ast.ImportFrom): names=[(node.module or "").split(".")[0]]
+                else: continue
+                self.assertTrue(set(names)<=sys.stdlib_module_names|local_modules,(src,names))
+        shutil.copytree(source/"assets/demo",engine/"assets/demo")
+        home=root/"empty-home"; home.mkdir()
+        env={k:v for k,v in os.environ.items() if not k.startswith("PYTHON")}
+        env.update(HOME=str(home),PYTHONNOUSERSITE="1")
+        def run(*args, expected=0):
+            p=subprocess.run([sys.executable,"-E","-s","-S",str(scripts/"sdt.py"),*map(str,args)],cwd=root,env=env,capture_output=True,text=True,timeout=30)
+            self.assertEqual(p.returncode,expected,p.stdout+p.stderr)
+            return p.stdout
+        self.assertIn(sdt.VERSION,run("--version"))
+        workspace=root/"workspace"; project=workspace/"projects"/"test"
+        run("new-project",workspace,"test","--title","Standalone")
+        self.assertIn("test",run("list-projects",workspace))
+        run("new-episode",project,"ep02")
+        run("init",project,"--demo")
+        episode="episodes/demo/episode.json"
+        for model in sdt.storyboard.MODELS:
+            with self.subTest(model=model):
+                run("check",project,episode,"--model",model)
+                output=run("compile",project,episode,"--model",model)
+                pack=pathlib.Path(output.split("Compiled: ")[-1].strip())
+                self.assertEqual({f.name for f in pack.iterdir()},{"prompt.txt","storyboard.json","references.json","request.json","validation.json"})
+                request=json.loads((pack/"request.json").read_text())
+                self.assertEqual(request["compiler_version"],sdt.VERSION)
+                self.assertEqual(request["model"],model)
+        scene_file=project/episode
+        original=json.loads(scene_file.read_text())
+        original["scenes"][0]["direction"]={"medium":"anime"}
+        scene_file.write_text(json.dumps(original))
+        out=run("check",project,episode,expected=2)
+        self.assertIn("E012",out)
+
 if __name__=="__main__": unittest.main()

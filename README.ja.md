@@ -2,10 +2,10 @@
 
 マルチモーダルAIエージェント向けの実写映像制作ワークフローとプロンプトコンパイラです。キャラクター、画風、場所、絵コンテ、台本を独立して管理し、シーンに合わせて再利用します。
 
-**試験公開 v0.6.1 / MIT**
+**試験公開 v0.6.2 / MIT**
 
 ## 動作環境
-- Python 3.10以上（標準ライブラリのみ）。
+- Python 3.10以上（標準ライブラリのみ）。別のSDTエンジンや追加Pythonパッケージは不要です。
 - エージェントとして使う場合は、画像理解・ファイル操作・ツール実行ができるホスト。映像レビューには動画入力またはフレーム解析も有用です。
 - 特定LLMや有料APIは必須ではありません。動画生成は別サービスで行います。個別のサービスへの自動接続は未実装です。
 
@@ -39,6 +39,14 @@ npx skills add sdt-side/sdt-video-engine --skill sdt-video-engine
 - [演出データ仕様](skills/sdt-video-engine/references/storyboard-engine.md)・[モデル別仕様と参照資料](skills/sdt-video-engine/references/adapters.md)
 
 既存の実写作品の移行は不要です。実際の絵コンテ画像生成や動画生成API接続は含みません。
+
+## v0.6.2 — Standalone Update
+
+Video Engineは単体で動作します。Storyboard Engine、5つの手動出力プロファイル、検証機能を内蔵し、Anime Engineや別のStoryboard Engineのインストールは不要です。対象外のアニメ入力はローカルで拒否し、別エンジンの自動起動・処理への引き渡しは行いません。
+
+独立したディレクトリ・空のホームディレクトリ・外部Pythonパッケージ無効の条件で、全CLIコマンドと全5プロファイルを実行する回帰テストを追加しました。
+
+バージョン確認：`python3 skills/sdt-video-engine/scripts/sdt.py --version`
 
 ## v0.6.1 — Architecture Separation Update
 
