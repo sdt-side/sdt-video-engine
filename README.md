@@ -4,7 +4,7 @@
 
 SDT Video Engine turns reusable character, visual style, location, storyboard and script assets into validated, model-aware live-action video prompts. It is a production workflow layer, not a neural video generator.
 
-**Preview v0.6.1 · MIT license** | [日本語](README.ja.md)
+**Preview v0.6.2 · MIT license** | [日本語](README.ja.md)
 
 ## Architecture
 
@@ -26,7 +26,7 @@ Engine code stays separate from project files. Explicit project IDs and UUIDs, t
 
 ## Requirements
 
-- Python 3.10 or later; CLI uses only the standard library.
+- Python 3.10 or later; CLI uses only the standard library. No other SDT engine or Python package is required.
 - Optional: an agent host with multimodal image understanding, filesystem/tool execution and the ability to load the skill or read its instructions. Video input is useful for reviewing results.
 - No connected video service or API key is required. The engine outputs prompts and request records only.
 - No specific LLM is required. Codex/ChatGPT, Claude Code or another capable agent are potential hosts if they expose the required capabilities; integrations have not been individually certified.
@@ -88,6 +88,14 @@ python3 skills/sdt-video-engine/scripts/test_sdt.py
 ```
 
 Static validation, project isolation, versioned asset resolution, camera and timing constraints, dialogue use, reference integrity, and continuity checks. The manual adapter remains provider-neutral. Tests also exercise the common live-action renderer, reference mapping, timing, conflict screening, model limits and the separation boundary. The old Higgsfield CLI flag is retained as a manual alias; no provider is contacted.
+
+## v0.6.2 — Standalone Update
+
+The Video Engine operates independently, with its own Storyboard Engine, five offline model profiles and validation. No Anime Engine or separate Storyboard Engine installation is needed. Unsupported anime inputs are rejected locally; no automatic handoff or other engine execution occurs.
+
+The regression suite checks imports and runs every CLI command and all five profiles from an isolated directory with site-packages disabled and an empty home directory.
+
+Check the installed version: `python3 skills/sdt-video-engine/scripts/sdt.py --version`.
 
 ## v0.6.1 — Architecture Separation Update
 
