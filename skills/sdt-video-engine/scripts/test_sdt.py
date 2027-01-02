@@ -92,7 +92,7 @@ class StoryboardTests(unittest.TestCase):
  def errors(self,model="muse-video-2"):
     return {x["code"] for x in self.inspect(model)[0] if x["severity"]=="ERROR"}
  def test_common_legacy_and_timing(self):
-    for model in ("seedance-2.0","seedance-2.5","muse-video-2"):
+    for model in sdt.storyboard.COMMON_MODELS:
         self.assertFalse(self.errors(model))
         pack=self.inspect(model)[1][0]
         prompt=sdt.prompt(pack,model)
@@ -409,8 +409,26 @@ class ArchitectureSeparationTests(unittest.TestCase):
  def test_anime_later_scene_does_not_write_partial_run(self):
     b=copy.deepcopy(self.s); b["id"]="s02"; b["state_in"]=copy.deepcopy(self.s.get("state_out",{})); b["direction"]={"medium":"anime"}
     self.e["scenes"].append(b)
-    self.assertEqual(self.cli("seedance-2.0").returncode,2)
+    self.assertEqual(self.cli("seedance-2.5").returncode,2)
     self.assertEqual(list((self.root/"runs").iterdir()),[])
+
+class RemovedModelTests(unittest.TestCase):
+ def test_retired_model_is_rejected_without_output(self):
+    with tempfile.TemporaryDirectory() as d:
+        root=pathlib.Path(d); sdt.init(root,True)
+        episode="episodes/demo/episode.json"; plan=sdt.read(root/episode)
+        self.assertEqual(sdt.storyboard.MODELS,("manual","higgsfield","seedance-2.5","muse-video-2"))
+        issues,packs=sdt.inspect(root,plan,"seedance-2.0")
+        self.assertTrue(any(i["severity"]=="ERROR" and i["path"]=="model" for i in issues))
+        self.assertEqual(packs,[])
+        pack=sdt.inspect(root,plan,"manual")[1][0]
+        for f in (sdt.prompt,sdt.storyboard.board,sdt.storyboard.render):
+            with self.assertRaises(ValueError): f(pack,"seedance-2.0")
+        for cmd in ("check","compile"):
+            proc=subprocess.run([sys.executable,sdt.__file__,cmd,str(root),episode,"--model","seedance-2.0"],capture_output=True,text=True)
+            self.assertEqual(proc.returncode,2)
+            self.assertIn("invalid choice",proc.stderr)
+        self.assertEqual(list((root/"runs").iterdir()),[])
 
 class StandaloneTests(unittest.TestCase):
  def test_isolated_install_all_commands_and_profiles(self):
